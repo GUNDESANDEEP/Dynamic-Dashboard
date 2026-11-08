@@ -1,10 +1,14 @@
 package com.axlero.dashboardbuilder.config;
 
 import com.axlero.dashboardbuilder.entities.SalesData;
+import com.axlero.dashboardbuilder.entities.User;
+import com.axlero.dashboardbuilder.entities.enums.Role;
 import com.axlero.dashboardbuilder.repositories.SalesDataRepository;
+import com.axlero.dashboardbuilder.repositories.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,8 +17,23 @@ import java.util.List;
 public class DataInitializer {
 
     @Bean
-    public CommandLineRunner initSalesData(SalesDataRepository salesDataRepository) {
+    public CommandLineRunner initData(SalesDataRepository salesDataRepository,
+                                      UserRepository userRepository,
+                                      PasswordEncoder passwordEncoder) {
         return args -> {
+            // Seed default users if not present
+            if (!userRepository.existsByUsername("sandeep")) {
+                User sandeep = new User("sandeep", "sandeep@axlero.com", passwordEncoder.encode("password123"));
+                sandeep.setRole(Role.ROLE_USER);
+                userRepository.save(sandeep);
+            }
+            if (!userRepository.existsByUsername("admin")) {
+                User admin = new User("admin", "admin@axlero.com", passwordEncoder.encode("password123"));
+                admin.setRole(Role.ROLE_ADMIN);
+                userRepository.save(admin);
+            }
+
+            // Seed sales data if not present
             if (salesDataRepository.count() == 0) {
                 salesDataRepository.saveAll(List.of(
                         new SalesData("North", "Electronics", 12500.0, 45, LocalDate.now().minusDays(10)),
@@ -34,4 +53,3 @@ public class DataInitializer {
         };
     }
 }
-
