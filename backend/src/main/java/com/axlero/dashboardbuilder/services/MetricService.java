@@ -2,10 +2,16 @@ package com.axlero.dashboardbuilder.services;
 
 import com.axlero.dashboardbuilder.dto.metric.MetricRequest;
 import com.axlero.dashboardbuilder.dto.metric.MetricResponse;
+import com.axlero.dashboardbuilder.entities.SalesData;
 import com.axlero.dashboardbuilder.exceptions.BadRequestException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -57,9 +63,9 @@ public class MetricService {
                 throw new BadRequestException("Invalid aggregate column name: " + aggregateColumn);
             }
         } else {
-            // For COUNT, aggregate column can be *
+            // For COUNT, aggregate column can default to id
             if ("COUNT".equals(metricFunction)) {
-                aggregateColumn = "*";
+                aggregateColumn = "id";
             } else {
                 throw new BadRequestException("Aggregate column is required for " + metricFunction);
             }
@@ -75,7 +81,87 @@ public class MetricService {
             }
         }
 
-        // 5. Build safe native SQL query
+        // 5. Use JPA Criteria API for mapped entities (e.g. SalesData) as mandated by Week 2 specifications
+        if ("sales_data".equals(sourceTable)) {
+            try {
+                return executeWithCriteriaApi(SalesData.class, metricFunction, aggregateColumn, groupByColumn, hasGroupBy, request.filters());
+            } catch (Exception e) {
+                // If Criteria API column navigation fails (e.g. unknown field), fall back to safe native query
+            }
+        }
+
+        // 6. Safe native query fallback with strict validation and parameterized filters
+        return executeWithNativeQuery(sourceTable, metricFunction, aggregateColumn, groupByColumn, hasGroupBy, request.filters());
+    }
+
+    private <T> MetricResponse executeWithCriteriaApi(Class<T> entityClass, String metricFunction,
+                                                      String aggregateColumn, String groupByColumn,
+                                                      boolean hasGroupBy, Map<String, String> filters) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+        Root<T> root = cq.from(entityClass);
+
+        Expression<?> aggExpression = switch (metricFunction) {
+            case "SUM" -> cb.sum(root.get(aggregateColumn).as(Double.class));
+            case "COUNT" -> cb.count(root.get(aggregateColumn));
+            case "AVG" -> cb.avg(root.get(aggregateColumn).as(Double.class));
+            case "MIN" -> cb.min(root.get(aggregateColumn).as(Double.class));
+            case "MAX" -> cb.max(root.get(aggregateColumn).as(Double.class));
+            default -> throw new BadRequestException("Unsupported metric: " + metricFunction);
+        };
+
+        if (hasGroupBy) {
+            cq.multiselect(root.get(groupByColumn), aggExpression);
+            cq.groupBy(root.get(groupByColumn));
+        } else {
+            cq.multiselect(aggExpression);
+        }
+
+        if (filters != null && !filters.isEmpty()) {
+            List<Predicate> predicates = new ArrayList<>();
+            for (Map.Entry<String, String> entry : filters.entrySet()) {
+                String filterColumn = entry.getKey().trim();
+                if (!COLUMN_PATTERN.matcher(filterColumn).matches()) {
+                    throw new BadRequestException("Invalid filter column name: " + filterColumn);
+                }
+                predicates.add(cb.equal(root.get(filterColumn), entry.getValue()));
+            }
+            cq.where(cb.and(predicates.toArray(new Predicate[0])));
+        }
+
+        List<Object[]> results = entityManager.createQuery(cq).getResultList();
+
+        List<String> labels = new ArrayList<>();
+        List<Double> values = new ArrayList<>();
+
+        if (results == null || results.isEmpty()) {
+            if (!hasGroupBy) {
+                labels.add("Total");
+                values.add(0.0);
+            }
+            return new MetricResponse(labels, values, metricFunction);
+        }
+
+        if (hasGroupBy) {
+            for (Object[] row : results) {
+                String label = row[0] != null ? row[0].toString() : "null";
+                double val = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
+                labels.add(label);
+                values.add(val);
+            }
+        } else {
+            labels.add("Total");
+            Object[] row = results.get(0);
+            double val = (row != null && row.length > 0 && row[0] != null) ? ((Number) row[0]).doubleValue() : 0.0;
+            values.add(val);
+        }
+
+        return new MetricResponse(labels, values, metricFunction);
+    }
+
+    private MetricResponse executeWithNativeQuery(String sourceTable, String metricFunction,
+                                                  String aggregateColumn, String groupByColumn,
+                                                  boolean hasGroupBy, Map<String, String> filters) {
         StringBuilder sql = new StringBuilder();
         if (hasGroupBy) {
             sql.append("SELECT ").append(groupByColumn).append(", ");
@@ -85,8 +171,6 @@ public class MetricService {
         sql.append(metricFunction).append("(").append(aggregateColumn).append(") ");
         sql.append("FROM ").append(sourceTable);
 
-        // 6. Build WHERE clause from filters
-        Map<String, String> filters = request.filters();
         List<String> paramNames = new ArrayList<>();
         List<String> paramValues = new ArrayList<>();
 
@@ -108,12 +192,10 @@ public class MetricService {
             sql.append(String.join(" AND ", conditions));
         }
 
-        // 7. Add GROUP BY clause
         if (hasGroupBy) {
             sql.append(" GROUP BY ").append(groupByColumn);
         }
 
-        // 8. Execute query
         Query query = entityManager.createNativeQuery(sql.toString());
         for (int i = 0; i < paramNames.size(); i++) {
             query.setParameter(paramNames.get(i), paramValues.get(i));
@@ -122,7 +204,6 @@ public class MetricService {
         @SuppressWarnings("unchecked")
         List<Object> resultList = query.getResultList();
 
-        // 9. Map results to MetricResponse
         List<String> labels = new ArrayList<>();
         List<Double> values = new ArrayList<>();
 

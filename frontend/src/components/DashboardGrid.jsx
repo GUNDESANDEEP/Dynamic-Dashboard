@@ -10,8 +10,8 @@ const DashboardGrid = ({ widgets, metricData, onLayoutChange, onAddWidget, onDel
   const layouts = useMemo(() => {
     return widgets.map((widget, index) => ({
       i: String(widget.id),
-      x: widget.posX ?? (index % 3) * 4,
-      y: widget.posY ?? Math.floor(index / 3) * 4,
+      x: widget.positionX ?? widget.posX ?? (index % 3) * 4,
+      y: widget.positionY ?? widget.posY ?? Math.floor(index / 3) * 4,
       w: widget.width ?? 4,
       h: widget.height ?? 3,
       minW: 2,
