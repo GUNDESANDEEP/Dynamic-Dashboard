@@ -1,0 +1,46 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { FiGrid, FiLogOut, FiUser } from 'react-icons/fi';
+import './Navbar.css';
+
+const Navbar = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <nav className="navbar">
+      <div className="navbar-left">
+        <Link to="/workspaces" className="navbar-brand">
+          <FiGrid className="navbar-logo-icon" />
+          <span>Dashboard Builder</span>
+        </Link>
+      </div>
+
+      <div className="navbar-center">
+        <Link to="/workspaces" className="navbar-link">
+          Workspaces
+        </Link>
+      </div>
+
+      <div className="navbar-right">
+        {user && (
+          <div className="navbar-user">
+            <FiUser className="navbar-user-icon" />
+            <span className="navbar-username">{user.username}</span>
+          </div>
+        )}
+        <button className="navbar-logout-btn" onClick={handleLogout}>
+          <FiLogOut />
+          <span>Logout</span>
+        </button>
+      </div>
+    </nav>
+  );
+};
+
+export default Navbar;

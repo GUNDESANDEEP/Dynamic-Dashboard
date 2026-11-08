@@ -1,0 +1,78 @@
+.dashboard-grid {
+  width: 100%;
+  min-height: 400px;
+}
+
+.dashboard-grid .layout {
+  min-height: 300px;
+}
+
+.grid-item {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  transition: box-shadow 0.2s ease;
+}
+
+.grid-item:hover {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
+
+.widget-delete-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  background: rgba(239, 68, 68, 0.1);
+  border: none;
+  border-radius: 50%;
+  color: #ef4444;
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  opacity: 0;
+  transition: all 0.2s;
+  line-height: 1;
+}
+
+.grid-item:hover .widget-delete-btn {
+  opacity: 1;
+}
+
+.widget-delete-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.add-widget-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 300px;
+  margin: 24px auto;
+  padding: 16px 24px;
+  background: #ffffff;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  color: #64748b;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.add-widget-btn:hover {
+  border-color: #6366f1;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.05);
+}
+
+.add-widget-icon {
+  font-size: 1.2rem;
+}
