@@ -1,0 +1,79 @@
+package com.axlero.dashboardbuilder.services;
+
+import com.axlero.dashboardbuilder.dto.auth.AuthResponse;
+import com.axlero.dashboardbuilder.dto.auth.LoginRequest;
+import com.axlero.dashboardbuilder.dto.auth.RegisterRequest;
+import com.axlero.dashboardbuilder.entities.User;
+import com.axlero.dashboardbuilder.entities.enums.Role;
+import com.axlero.dashboardbuilder.exceptions.DuplicateResourceException;
+import com.axlero.dashboardbuilder.repositories.UserRepository;
+import com.axlero.dashboardbuilder.security.JwtTokenProvider;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+@Service
+public class AuthService {
+
+    private final AuthenticationManager authenticationManager;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtTokenProvider jwtTokenProvider;
+
+    public AuthService(AuthenticationManager authenticationManager,
+                       UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtTokenProvider jwtTokenProvider) {
+        this.authenticationManager = authenticationManager;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtTokenProvider = jwtTokenProvider;
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        if (userRepository.existsByUsername(request.username())) {
+            throw new DuplicateResourceException("Username '" + request.username() + "' is already taken");
+        }
+        if (userRepository.existsByEmail(request.email())) {
+            throw new DuplicateResourceException("Email '" + request.email() + "' is already registered");
+        }
+
+        User user = new User();
+        user.setUsername(request.username());
+        user.setEmail(request.email());
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRole(Role.ROLE_USER);
+        user.setCreatedAt(LocalDateTime.now());
+        user.setUpdatedAt(LocalDateTime.now());
+
+        userRepository.save(user);
+
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.username(), request.password())
+        );
+
+        String token = jwtTokenProvider.generateToken(authentication);
+
+        return new AuthResponse(token, "Bearer", user.getUsername(), user.getRole().name());
+    }
+
+    public AuthResponse login(LoginRequest request) {
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.username(), request.password())
+        );
+
+        String token = jwtTokenProvider.generateToken(authentication);
+        String username = authentication.getName();
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found after authentication"));
+
+        return new AuthResponse(token, "Bearer", user.getUsername(), user.getRole().name());
+    }
+}
