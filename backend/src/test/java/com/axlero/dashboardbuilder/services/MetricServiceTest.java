@@ -122,3 +122,4 @@ class MetricServiceTest {
         assertEquals(150.0, response.values().get(0));
     }
 }
+

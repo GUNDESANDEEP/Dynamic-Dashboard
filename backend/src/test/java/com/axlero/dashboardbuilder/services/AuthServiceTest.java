@@ -97,3 +97,4 @@ class AuthServiceTest {
         assertEquals("john_doe", response.username());
     }
 }
+
