@@ -135,8 +135,8 @@ const ChartWidget = ({ widget, metricData }) => {
 
       case 'KPI': {
         const kpiValue = data.length > 0
-          ? data[0][widget.aggregateColumn || 'value']
-          : metricData.value || 0;
+          ? (data[0][widget.aggregateColumn] ?? data[0].value ?? 0)
+          : (metricData.value ?? 0);
         return (
           <div className="kpi-display">
             <div className="kpi-value">

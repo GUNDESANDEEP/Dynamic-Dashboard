@@ -25,6 +25,9 @@ const Navbar = () => {
         <Link to="/workspaces" className="navbar-link">
           Workspaces
         </Link>
+        <Link to="/datasets" className="navbar-link">
+          Datasets
+        </Link>
       </div>
 
       <div className="navbar-right">
