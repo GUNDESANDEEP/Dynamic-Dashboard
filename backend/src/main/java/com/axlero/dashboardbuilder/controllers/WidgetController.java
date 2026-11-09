@@ -33,8 +33,10 @@ public class WidgetController {
     }
 
     private Long getCurrentUserId() {
-        CustomUserDetails userDetails = (CustomUserDetails) SecurityContextHolder
-                .getContext().getAuthentication().getPrincipal();
+        org.springframework.security.core.Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof CustomUserDetails userDetails)) {
+            throw new com.axlero.dashboardbuilder.exceptions.UnauthorizedException("User is not authenticated");
+        }
         return userDetails.getId();
     }
 
