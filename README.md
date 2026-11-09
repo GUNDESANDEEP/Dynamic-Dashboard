@@ -91,3 +91,4 @@ App runs at `http://localhost:5173`
 - **Drag & Drop Dashboards**: react-grid-layout for widget positioning
 - **6 Chart Types**: Bar, Line, Pie, Area, Doughnut, KPI via Recharts
 - **Data Export**: CSV and Excel (Apache POI) download
+

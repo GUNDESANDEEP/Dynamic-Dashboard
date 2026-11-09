@@ -16,7 +16,10 @@ mvnw.cmd
 .project
 .settings/
 
-# OS
+# Embedded DB data
+backend/data/
+*.mv.db
+*.trace.db
 .DS_Store
 Thumbs.db
 
@@ -32,3 +35,4 @@ build/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+

@@ -25,10 +25,27 @@ import java.util.regex.Pattern;
 @Service
 public class MetricService {
 
-    private static final Set<String> ALLOWED_TABLES = Set.of(
-            "users", "workspaces", "dashboards", "widget_configs",
-            "sales_data", "orders", "products", "customers"
-    );
+    private static final Set<String> ALLOWED_TABLES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static {
+        ALLOWED_TABLES.addAll(Set.of(
+                "users", "workspaces", "dashboards", "widget_configs",
+                "sales_data", "orders", "products", "customers"
+        ));
+    }
+
+    public static void registerAllowedTable(String table) {
+        if (table != null && !table.isBlank()) {
+            ALLOWED_TABLES.add(table.toLowerCase().trim());
+        }
+    }
+
+    public static boolean isTableAllowed(String table) {
+        return table != null && ALLOWED_TABLES.contains(table.toLowerCase().trim());
+    }
+
+    public static Set<String> getAllowedTables() {
+        return Collections.unmodifiableSet(ALLOWED_TABLES);
+    }
 
     private static final Pattern COLUMN_PATTERN = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 
