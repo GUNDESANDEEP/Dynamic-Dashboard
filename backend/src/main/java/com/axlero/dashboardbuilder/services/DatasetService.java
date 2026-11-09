@@ -122,34 +122,43 @@ public class DatasetService {
         String sql = "SELECT * FROM " + id.toLowerCase().trim();
 
         try {
-            Query query = entityManager.createNativeQuery(sql);
-            query.setMaxResults(maxRows);
+            List<Map<String, Object>> rows = new ArrayList<>();
+            List<ColumnInfo> columns = new ArrayList<>();
 
-            @SuppressWarnings("unchecked")
-            List<Object[]> resultList = query.getResultList();
+            org.hibernate.Session session = entityManager.unwrap(org.hibernate.Session.class);
+            session.doWork(connection -> {
+                try (java.sql.Statement stmt = connection.createStatement();
+                     java.sql.ResultSet rs = stmt.executeQuery(sql)) {
+                    java.sql.ResultSetMetaData md = rs.getMetaData();
+                    int colCount = md.getColumnCount();
+                    for (int i = 1; i <= colCount; i++) {
+                        String colName = md.getColumnLabel(i).toLowerCase();
+                        int colType = md.getColumnType(i);
+                        boolean isNum = (colType == java.sql.Types.INTEGER ||
+                                        colType == java.sql.Types.BIGINT ||
+                                        colType == java.sql.Types.DOUBLE ||
+                                        colType == java.sql.Types.FLOAT ||
+                                        colType == java.sql.Types.DECIMAL ||
+                                        colType == java.sql.Types.NUMERIC);
+                        columns.add(new ColumnInfo(colName, colName.toUpperCase(), isNum ? "NUMERIC" : "STRING", isNum, !isNum, List.of()));
+                    }
 
-            // Find columns from dataset metadata
+                    int count = 0;
+                    while (rs.next() && count < maxRows) {
+                        Map<String, Object> rowMap = new LinkedHashMap<>();
+                        for (int i = 1; i <= colCount; i++) {
+                            rowMap.put(md.getColumnLabel(i).toLowerCase(), rs.getObject(i));
+                        }
+                        rows.add(rowMap);
+                        count++;
+                    }
+                }
+            });
+
             DatasetInfo datasetInfo = getAllDatasets().stream()
                     .filter(d -> d.id().equalsIgnoreCase(id))
                     .findFirst()
                     .orElse(null);
-
-            List<ColumnInfo> columns = datasetInfo != null ? datasetInfo.columns() : List.of();
-            List<Map<String, Object>> rows = new ArrayList<>();
-
-            for (Object item : resultList) {
-                Map<String, Object> rowMap = new LinkedHashMap<>();
-                if (item instanceof Object[] cols) {
-                    for (int i = 0; i < cols.length; i++) {
-                        String colName = (i < columns.size()) ? columns.get(i).name() : "col_" + i;
-                        rowMap.put(colName, cols[i]);
-                    }
-                } else {
-                    String colName = (!columns.isEmpty()) ? columns.get(0).name() : "val";
-                    rowMap.put(colName, item);
-                }
-                rows.add(rowMap);
-            }
 
             String displayName = datasetInfo != null ? datasetInfo.name() : id;
             return new DatasetPreview(id, displayName, columns, rows);
