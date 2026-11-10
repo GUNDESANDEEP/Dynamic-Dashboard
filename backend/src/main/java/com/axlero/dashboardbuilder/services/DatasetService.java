@@ -234,14 +234,14 @@ public class DatasetService {
                     }
                 }
 
-                String type = isNumeric ? "DOUBLE" : "VARCHAR(255)";
+                String type = isNumeric ? "DOUBLE PRECISION" : "VARCHAR(255)";
                 colInfos.add(new ColumnInfo(col, rawHeaders[colIdx].trim(), isNumeric ? "DOUBLE" : "STRING", isNumeric, !isNumeric, samples));
             }
 
             // Dynamically create table in database
-            StringBuilder createSql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(tableName).append(" (id BIGINT AUTO_INCREMENT PRIMARY KEY");
+            StringBuilder createSql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(tableName).append(" (id BIGSERIAL PRIMARY KEY");
             for (ColumnInfo ci : colInfos) {
-                createSql.append(", ").append(ci.name()).append(" ").append(ci.numeric() ? "DOUBLE" : "VARCHAR(255)");
+                createSql.append(", ").append(ci.name()).append(" ").append(ci.numeric() ? "DOUBLE PRECISION" : "VARCHAR(255)");
             }
             createSql.append(")");
 

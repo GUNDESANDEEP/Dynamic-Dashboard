@@ -10,3 +10,4 @@ public record DatasetPreview(
         List<Map<String, Object>> rows
 ) {
 }
+

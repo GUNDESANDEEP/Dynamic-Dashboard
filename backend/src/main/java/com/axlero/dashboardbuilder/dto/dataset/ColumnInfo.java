@@ -11,3 +11,4 @@ public record ColumnInfo(
         List<String> sampleValues
 ) {
 }
+

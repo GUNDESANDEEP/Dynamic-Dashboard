@@ -23,7 +23,7 @@ public class MetricController {
         this.metricService = metricService;
     }
 
-    @PostMapping("/execute")
+    @PostMapping({"/execute", "/aggregate"})
     @Operation(summary = "Execute a metric query", description = "Executes a dynamic metric query against a whitelisted table and returns aggregated results")
     public ResponseEntity<MetricResponse> executeMetric(@Valid @RequestBody MetricRequest request) {
         MetricResponse response = metricService.executeMetric(request);

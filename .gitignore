@@ -16,10 +16,11 @@ mvnw.cmd
 .project
 .settings/
 
-# Embedded DB data
+# Embedded & Local DB data
 backend/data/
 *.mv.db
 *.trace.db
+pgsql/
 .DS_Store
 Thumbs.db
 
