@@ -3,19 +3,24 @@ package com.axlero.dashboardbuilder.services;
 import com.axlero.dashboardbuilder.dto.dataset.ColumnInfo;
 import com.axlero.dashboardbuilder.dto.dataset.DatasetInfo;
 import com.axlero.dashboardbuilder.dto.dataset.DatasetPreview;
+import com.axlero.dashboardbuilder.entities.CustomDataset;
 import com.axlero.dashboardbuilder.exceptions.BadRequestException;
 import com.axlero.dashboardbuilder.exceptions.ResourceNotFoundException;
+import com.axlero.dashboardbuilder.repositories.CustomDatasetRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @Service
@@ -26,91 +31,42 @@ public class DatasetService {
     @PersistenceContext
     private EntityManager entityManager;
 
-    // Registry for custom uploaded datasets metadata
-    private final Map<String, DatasetInfo> customDatasetRegistry = new ConcurrentHashMap<>();
+    private final CustomDatasetRepository customDatasetRepository;
+    private final ObjectMapper objectMapper;
+
+    public DatasetService(CustomDatasetRepository customDatasetRepository, ObjectMapper objectMapper) {
+        this.customDatasetRepository = customDatasetRepository;
+        this.objectMapper = objectMapper;
+    }
+
+    @PostConstruct
+    public void initAllowedTables() {
+        try {
+            List<CustomDataset> existing = customDatasetRepository.findAll();
+            for (CustomDataset cd : existing) {
+                MetricService.registerAllowedTable(cd.getTableName());
+            }
+        } catch (Exception ignored) {
+        }
+    }
 
     public List<DatasetInfo> getAllDatasets() {
-        List<DatasetInfo> datasets = new ArrayList<>();
+        List<CustomDataset> datasets = customDatasetRepository.findAll();
+        List<DatasetInfo> result = new ArrayList<>();
 
-        // 1. Regional Sales Dataset
-        long salesCount = getRowCount("sales_data");
-        datasets.add(new DatasetInfo(
-                "sales_data",
-                "Regional Sales & Performance",
-                "Enterprise revenue metrics, sales volume, product categories, and regional distribution (North, South, East, West).",
-                salesCount,
-                List.of(
-                        new ColumnInfo("region", "Region", "STRING", false, true, List.of("North", "South", "East", "West")),
-                        new ColumnInfo("category", "Product Category", "STRING", false, true, List.of("Electronics", "Apparel", "Furniture")),
-                        new ColumnInfo("amount", "Sales Revenue ($)", "DOUBLE", true, false, List.of("12500.0", "8300.0", "22000.0")),
-                        new ColumnInfo("quantity", "Quantity Sold", "INTEGER", true, false, List.of("45", "120", "75")),
-                        new ColumnInfo("sale_date", "Sale Date", "DATE", false, true, List.of("2026-10-30", "2026-11-01"))
-                )
-        ));
+        for (CustomDataset cd : datasets) {
+            List<ColumnInfo> columns = parseColumns(cd.getColumnsJson());
+            long count = getRowCount(cd.getTableName());
+            result.add(new DatasetInfo(
+                    cd.getTableName(),
+                    cd.getName(),
+                    cd.getDescription() != null ? cd.getDescription() : "Custom uploaded dataset containing " + count + " records.",
+                    count,
+                    columns
+            ));
+        }
 
-        // 2. Users Dataset
-        long userCount = getRowCount("users");
-        datasets.add(new DatasetInfo(
-                "users",
-                "User Directory & Roles",
-                "Registered team members, administrative privileges, and authentication records.",
-                userCount,
-                List.of(
-                        new ColumnInfo("id", "User ID", "INTEGER", true, false, List.of("1", "2")),
-                        new ColumnInfo("username", "Username", "STRING", false, true, List.of("sandeep", "admin")),
-                        new ColumnInfo("email", "Email Address", "STRING", false, true, List.of("sandeep@axlero.com", "admin@axlero.com")),
-                        new ColumnInfo("role", "Access Role", "STRING", false, true, List.of("ROLE_USER", "ROLE_ADMIN"))
-                )
-        ));
-
-        // 3. Workspaces Dataset
-        long workspaceCount = getRowCount("workspaces");
-        datasets.add(new DatasetInfo(
-                "workspaces",
-                "Workspaces",
-                "Organizational data workspaces and collaborative environments.",
-                workspaceCount,
-                List.of(
-                        new ColumnInfo("id", "Workspace ID", "INTEGER", true, false, List.of("1")),
-                        new ColumnInfo("name", "Workspace Name", "STRING", false, true, List.of("Default Workspace")),
-                        new ColumnInfo("description", "Description", "STRING", false, true, List.of("General analytics"))
-                )
-        ));
-
-        // 4. Dashboards Dataset
-        long dashboardCount = getRowCount("dashboards");
-        datasets.add(new DatasetInfo(
-                "dashboards",
-                "Dashboards",
-                "Active analytical dashboards created across workspaces.",
-                dashboardCount,
-                List.of(
-                        new ColumnInfo("id", "Dashboard ID", "INTEGER", true, false, List.of("1")),
-                        new ColumnInfo("title", "Dashboard Title", "STRING", false, true, List.of("Executive Overview")),
-                        new ColumnInfo("description", "Description", "STRING", false, true, List.of("Key performance indicators"))
-                )
-        ));
-
-        // 5. Widget Configurations
-        long widgetCount = getRowCount("widget_configs");
-        datasets.add(new DatasetInfo(
-                "widget_configs",
-                "Widget Visualizations",
-                "Configured chart widgets, visualization types (BAR, LINE, PIE, KPI), and metric aggregations.",
-                widgetCount,
-                List.of(
-                        new ColumnInfo("id", "Widget ID", "INTEGER", true, false, List.of("1")),
-                        new ColumnInfo("title", "Widget Title", "STRING", false, true, List.of("Sales by Region")),
-                        new ColumnInfo("chart_type", "Chart Type", "STRING", false, true, List.of("BAR", "LINE", "PIE", "KPI")),
-                        new ColumnInfo("metric_type", "Metric Function", "STRING", false, true, List.of("SUM", "COUNT", "AVG")),
-                        new ColumnInfo("source_table", "Data Source", "STRING", false, true, List.of("sales_data"))
-                )
-        ));
-
-        // Add any uploaded custom datasets
-        datasets.addAll(customDatasetRegistry.values());
-
-        return datasets;
+        return result;
     }
 
     public DatasetPreview getDatasetPreview(String id, int limit) {
@@ -155,18 +111,16 @@ public class DatasetService {
                 }
             });
 
-            DatasetInfo datasetInfo = getAllDatasets().stream()
-                    .filter(d -> d.id().equalsIgnoreCase(id))
-                    .findFirst()
-                    .orElse(null);
+            Optional<CustomDataset> custom = customDatasetRepository.findByTableName(id.toLowerCase().trim());
+            String displayName = custom.map(CustomDataset::getName).orElse(id);
 
-            String displayName = datasetInfo != null ? datasetInfo.name() : id;
             return new DatasetPreview(id, displayName, columns, rows);
         } catch (Exception e) {
             throw new BadRequestException("Failed to load dataset preview: " + e.getMessage());
         }
     }
 
+    @Transactional
     public DatasetInfo uploadCsvDataset(String name, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Please select a valid CSV file");
@@ -181,7 +135,10 @@ public class DatasetService {
         if (cleanName.isBlank() || !Character.isLetter(cleanName.charAt(0))) {
             cleanName = "custom_" + cleanName;
         }
-        String tableName = cleanName.startsWith("custom_") ? cleanName : "custom_" + cleanName;
+
+        // Add short timestamp to ensure table name uniqueness
+        String tableName = (cleanName.startsWith("custom_") ? cleanName : "custom_" + cleanName)
+                + "_" + (System.currentTimeMillis() % 1000000);
 
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String headerLine = reader.readLine();
@@ -205,7 +162,7 @@ public class DatasetService {
             // Read sample rows to infer column types
             List<String[]> dataRows = new ArrayList<>();
             String line;
-            while ((line = reader.readLine()) != null && dataRows.size() < 1000) {
+            while ((line = reader.readLine()) != null && dataRows.size() < 5000) {
                 if (!line.isBlank()) {
                     String[] cells = line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
                     dataRows.add(cells);
@@ -234,11 +191,10 @@ public class DatasetService {
                     }
                 }
 
-                String type = isNumeric ? "DOUBLE PRECISION" : "VARCHAR(255)";
-                colInfos.add(new ColumnInfo(col, rawHeaders[colIdx].trim(), isNumeric ? "DOUBLE" : "STRING", isNumeric, !isNumeric, samples));
+                colInfos.add(new ColumnInfo(col, rawHeaders[colIdx].trim(), isNumeric ? "DOUBLE PRECISION" : "VARCHAR(255)", isNumeric, !isNumeric, samples));
             }
 
-            // Dynamically create table in database
+            // Dynamically create table in PostgreSQL/H2 database
             StringBuilder createSql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(tableName).append(" (id BIGSERIAL PRIMARY KEY");
             for (ColumnInfo ci : colInfos) {
                 createSql.append(", ").append(ci.name()).append(" ").append(ci.numeric() ? "DOUBLE PRECISION" : "VARCHAR(255)");
@@ -283,20 +239,67 @@ public class DatasetService {
             // Register table in MetricService whitelist
             MetricService.registerAllowedTable(tableName);
 
-            DatasetInfo datasetInfo = new DatasetInfo(
+            // Serialize column metadata to JSON
+            String columnsJson = objectMapper.writeValueAsString(colInfos);
+
+            // Save CustomDataset entity in PostgreSQL for permanent persistence
+            CustomDataset customDataset = new CustomDataset(
+                    name,
+                    tableName,
+                    "Uploaded CSV dataset with " + dataRows.size() + " records.",
+                    (long) dataRows.size(),
+                    columnsJson
+            );
+            customDatasetRepository.save(customDataset);
+
+            return new DatasetInfo(
                     tableName,
                     name,
-                    "Custom uploaded dataset containing " + dataRows.size() + " records.",
+                    customDataset.getDescription(),
                     dataRows.size(),
                     colInfos
             );
-            customDatasetRegistry.put(tableName, datasetInfo);
-
-            return datasetInfo;
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
             throw new BadRequestException("Failed to import CSV: " + e.getMessage());
+        }
+    }
+
+    @Transactional
+    public void deleteDataset(String idOrTableName) {
+        CustomDataset customDataset = customDatasetRepository.findByTableName(idOrTableName)
+                .or(() -> {
+                    try {
+                        Long id = Long.parseLong(idOrTableName);
+                        return customDatasetRepository.findById(id);
+                    } catch (NumberFormatException e) {
+                        return Optional.empty();
+                    }
+                })
+                .orElseThrow(() -> new ResourceNotFoundException("Dataset not found: " + idOrTableName));
+
+        String tableName = customDataset.getTableName();
+
+        // 1. Drop database table
+        try {
+            entityManager.joinTransaction();
+            entityManager.createNativeQuery("DROP TABLE IF EXISTS " + tableName).executeUpdate();
+        } catch (Exception ignored) {
+        }
+
+        // 2. Delete metadata record from custom_datasets
+        customDatasetRepository.delete(customDataset);
+    }
+
+    private List<ColumnInfo> parseColumns(String columnsJson) {
+        if (columnsJson == null || columnsJson.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(columnsJson, new TypeReference<List<ColumnInfo>>() {});
+        } catch (Exception e) {
+            return List.of();
         }
     }
 

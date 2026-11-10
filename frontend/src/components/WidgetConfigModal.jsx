@@ -14,9 +14,9 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
     title: '',
     chartType: 'BAR',
     metricType: 'SUM',
-    sourceTable: 'sales_data',
-    aggregateColumn: 'amount',
-    groupByColumn: 'region',
+    sourceTable: '',
+    aggregateColumn: '',
+    groupByColumn: '',
   });
 
   useEffect(() => {
@@ -24,20 +24,33 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
       try {
         const data = await getDatasets();
         setDatasets(data);
-        const currentTable = initialData?.sourceTable || 'sales_data';
-        const found = data.find((d) => d.id === currentTable);
-        if (found) {
-          setSelectedDataset(found);
-          setIsCustomMode(false);
-        } else if (initialData?.sourceTable) {
-          setIsCustomMode(true);
+        const currentTable = initialData?.sourceTable;
+
+        if (currentTable) {
+          const found = data.find((d) => d.id === currentTable);
+          if (found) {
+            setSelectedDataset(found);
+            setIsCustomMode(false);
+          } else {
+            setIsCustomMode(true);
+          }
         } else if (data.length > 0) {
           setSelectedDataset(data[0]);
+          setIsCustomMode(false);
           setFormData((prev) => ({
             ...prev,
             sourceTable: data[0].id,
-            aggregateColumn: data[0].columns.find((c) => c.numeric)?.name || 'amount',
-            groupByColumn: data[0].columns.find((c) => c.categorical)?.name || 'region',
+            aggregateColumn: data[0].columns.find((c) => c.numeric)?.name || 'id',
+            groupByColumn: data[0].columns.find((c) => c.categorical)?.name || '',
+          }));
+        } else {
+          // No uploaded datasets yet
+          setIsCustomMode(false);
+          setFormData((prev) => ({
+            ...prev,
+            sourceTable: '',
+            aggregateColumn: '',
+            groupByColumn: '',
           }));
         }
       } catch (err) {
@@ -53,9 +66,9 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
         title: initialData.title || '',
         chartType: initialData.chartType || 'BAR',
         metricType: initialData.metricType || 'SUM',
-        sourceTable: initialData.sourceTable || 'sales_data',
-        aggregateColumn: initialData.aggregateColumn || 'amount',
-        groupByColumn: initialData.groupByColumn || 'region',
+        sourceTable: initialData.sourceTable || '',
+        aggregateColumn: initialData.aggregateColumn || '',
+        groupByColumn: initialData.groupByColumn || '',
       });
     }
   }, [initialData]);
@@ -115,7 +128,7 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
               name="title"
               value={formData.title}
               onChange={handleChange}
-              placeholder="e.g. Sales by Region, User Growth"
+              placeholder="e.g. Sales by Region, Inventory Status"
               required
             />
           </div>
@@ -148,7 +161,7 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
                 className="btn-text-mode"
                 onClick={() => setIsCustomMode(!isCustomMode)}
               >
-                {isCustomMode ? 'Use Dataset Catalog' : 'Manual / Custom Table'}
+                {isCustomMode ? 'Use Uploaded Datasets' : 'Manual / Custom Table'}
               </button>
             </div>
 
@@ -159,11 +172,15 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
                 onChange={handleDatasetSelect}
                 required
               >
-                {datasets.map((ds) => (
-                  <option key={ds.id} value={ds.id}>
-                    {ds.name} ({ds.id}) &bull; {ds.rowCount} rows
-                  </option>
-                ))}
+                {datasets.length === 0 ? (
+                  <option value="" disabled>No uploaded datasets yet</option>
+                ) : (
+                  datasets.map((ds) => (
+                    <option key={ds.id} value={ds.id}>
+                      {ds.name} ({ds.id}) &bull; {ds.rowCount} rows
+                    </option>
+                  ))
+                )}
                 <option value="__custom__">+ Custom Table / SQL Source...</option>
               </select>
             ) : (
@@ -173,9 +190,15 @@ const WidgetConfigModal = ({ onSubmit, onClose, initialData }) => {
                 name="sourceTable"
                 value={formData.sourceTable}
                 onChange={handleChange}
-                placeholder="Enter SQL table name, e.g. sales_data"
+                placeholder="Enter SQL table name, e.g. custom_sales"
                 required
               />
+            )}
+
+            {datasets.length === 0 && !isCustomMode && (
+              <p style={{ marginTop: '0.45rem', fontSize: '0.8rem', color: '#4f46e5' }}>
+                💡 No datasets connected yet. Visit the <strong>Datasets</strong> page from the top navigation to connect your CSV file.
+              </p>
             )}
 
             {selectedDataset && !isCustomMode && (

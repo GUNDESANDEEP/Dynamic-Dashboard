@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
-import { getDatasets, getDatasetPreview, uploadDataset } from '../services/datasetService';
+import { getDatasets, getDatasetPreview, uploadDataset, deleteDataset } from '../services/datasetService';
 import { toast } from 'react-toastify';
 import {
   FiDatabase,
   FiUploadCloud,
   FiEye,
-  FiCheckCircle,
-  FiBarChart2,
-  FiLayers,
+  FiTrash2,
   FiX,
   FiRefreshCw,
   FiFileText
@@ -18,7 +16,6 @@ const DatasetsPage = () => {
   const [datasets, setDatasets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [previewData, setPreviewData] = useState(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [csvFile, setCsvFile] = useState(null);
@@ -42,13 +39,23 @@ const DatasetsPage = () => {
 
   const handlePreview = async (datasetId) => {
     try {
-      setPreviewLoading(true);
       const data = await getDatasetPreview(datasetId, 10);
       setPreviewData(data);
     } catch (err) {
       toast.error('Failed to load preview: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setPreviewLoading(false);
+    }
+  };
+
+  const handleDeleteDataset = async (datasetId, datasetName) => {
+    if (!window.confirm(`Are you sure you want to delete dataset "${datasetName}"? This will permanently remove the data.`)) {
+      return;
+    }
+    try {
+      await deleteDataset(datasetId);
+      toast.success(`Dataset "${datasetName}" deleted successfully`);
+      fetchDatasets();
+    } catch (err) {
+      toast.error('Failed to delete dataset: ' + (err.response?.data?.message || err.message));
     }
   };
 
@@ -85,7 +92,7 @@ const DatasetsPage = () => {
       <div className="datasets-header">
         <div>
           <h1>Connected Datasets</h1>
-          <p>Explore data catalogs, schemas, and connect CSV datasets for dashboard visualizations</p>
+          <p>Upload and manage datasets for your dashboards. Uploaded datasets stay connected until you delete them.</p>
         </div>
         <div className="header-actions">
           <button className="btn-secondary" onClick={fetchDatasets} title="Refresh Datasets">
@@ -100,7 +107,18 @@ const DatasetsPage = () => {
       {loading ? (
         <div className="datasets-loading">
           <div className="spinner"></div>
-          <p>Loading dataset catalog...</p>
+          <p>Loading your datasets...</p>
+        </div>
+      ) : datasets.length === 0 ? (
+        <div className="datasets-empty-state">
+          <div className="empty-icon-wrap">
+            <FiDatabase className="empty-icon" />
+          </div>
+          <h3>No Connected Datasets</h3>
+          <p>You haven't connected any datasets yet. Click "Connect CSV Dataset" to upload your CSV file and start building charts.</p>
+          <button className="btn-primary" onClick={() => setUploadModalOpen(true)}>
+            <FiUploadCloud /> Connect CSV Dataset
+          </button>
         </div>
       ) : (
         <div className="datasets-grid">
@@ -117,6 +135,13 @@ const DatasetsPage = () => {
                 <div className="badge-count">
                   {ds.rowCount} rows
                 </div>
+                <button
+                  className="btn-delete-dataset"
+                  onClick={() => handleDeleteDataset(ds.id, ds.name)}
+                  title="Delete this dataset"
+                >
+                  <FiTrash2 />
+                </button>
               </div>
 
               <p className="dataset-description">{ds.description}</p>
@@ -204,7 +229,7 @@ const DatasetsPage = () => {
                 <input
                   type="text"
                   id="csvName"
-                  placeholder="e.g. Q4 Sales Forecast, Marketing Leads"
+                  placeholder="e.g. Regional Sales 2026, Inventory Tracker"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                 />
@@ -248,4 +273,3 @@ const DatasetsPage = () => {
 };
 
 export default DatasetsPage;
-

@@ -41,5 +41,12 @@ public class DatasetController {
         DatasetInfo created = datasetService.uploadCsvDataset(name, file);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
+
+    @DeleteMapping("/{id}")
+    @Transactional
+    public ResponseEntity<Void> deleteDataset(@PathVariable String id) {
+        datasetService.deleteDataset(id);
+        return ResponseEntity.noContent().build();
+    }
 }
 

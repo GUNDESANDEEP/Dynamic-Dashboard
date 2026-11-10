@@ -21,3 +21,8 @@ export const uploadDataset = async (formData) => {
   return response.data;
 };
 
+export const deleteDataset = async (id) => {
+  const response = await api.delete(`/datasets/${id}`);
+  return response.data;
+};
+
