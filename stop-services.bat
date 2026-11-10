@@ -16,3 +16,4 @@ taskkill /F /FI "WINDOWTITLE eq Dashboard-Frontend*" >nul 2>&1
 
 echo Services stopped.
 pause
+
