@@ -16,8 +16,10 @@ const Navbar = () => {
     <nav className="navbar">
       <div className="navbar-left">
         <Link to="/workspaces" className="navbar-brand">
-          <FiGrid className="navbar-logo-icon" />
-          <span>Dashboard Builder</span>
+          <div className="navbar-logo-wrap">
+            <img src="/axlero-logo.jpg" alt="Axlero" className="navbar-brand-logo" />
+          </div>
+          <span className="navbar-brand-text">Axlero Dashboard</span>
         </Link>
       </div>
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'react-toastify';
-import { FiGrid, FiUser, FiLock, FiMail } from 'react-icons/fi';
+import { FiUser, FiLock, FiMail } from 'react-icons/fi';
 import './RegisterPage.css';
 
 const RegisterPage = () => {
@@ -23,7 +23,7 @@ const RegisterPage = () => {
     setLoading(true);
     try {
       await register(username, email, password);
-      toast.success('Registration successful!');
+      toast.success('Registration successful! Welcome to Axlero.');
       navigate('/workspaces');
     } catch (error) {
       const message = error.response?.data?.message || error.response?.data || 'Registration failed. Please try again.';
@@ -35,13 +35,17 @@ const RegisterPage = () => {
 
   return (
     <div className="register-page">
+      <div className="register-bg-glow glow-1"></div>
+      <div className="register-bg-glow glow-2"></div>
+
       <div className="register-card">
         <div className="register-header">
-          <div className="register-logo">
-            <FiGrid />
+          <div className="register-logo-banner">
+            <img src="/axlero-logo.jpg" alt="Axlero Enterprise Platform" className="register-brand-img" />
           </div>
-          <h1>Create Account</h1>
-          <p>Get started with Dashboard Builder</p>
+          <div className="register-badge">Enterprise Data Platform</div>
+          <h2>Create Your Account</h2>
+          <p>Join Axlero to connect datasets and build dynamic dashboards</p>
         </div>
 
         <form onSubmit={handleSubmit} className="register-form">
@@ -61,7 +65,7 @@ const RegisterPage = () => {
             <FiMail className="input-icon" />
             <input
               type="email"
-              placeholder="Email"
+              placeholder="Email Address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
@@ -82,14 +86,14 @@ const RegisterPage = () => {
           </div>
 
           <button type="submit" className="register-btn" disabled={loading}>
-            {loading ? 'Creating account...' : 'Create Account'}
+            {loading ? 'Creating Account...' : 'Get Started with Axlero'}
           </button>
         </form>
 
         <div className="register-footer">
           <p>
             Already have an account?{' '}
-            <Link to="/login" className="register-link">Sign in</Link>
+            <Link to="/login" className="register-link">Sign In</Link>
           </p>
         </div>
       </div>
