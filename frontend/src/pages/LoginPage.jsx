@@ -2,11 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'react-toastify';
-import { FiUser, FiLock, FiShield, FiCheckCircle, FiZap, FiArrowRight } from 'react-icons/fi';
+import { FiUser, FiLock, FiArrowRight } from 'react-icons/fi';
 import './LoginPage.css';
 
 const LoginPage = () => {
-  const [loginMode, setLoginMode] = useState('user'); // 'user' or 'admin'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -15,25 +14,13 @@ const LoginPage = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Only restore previous user if they are NOT admin
     const saved = localStorage.getItem('axlero_recent_user');
-    if (saved && saved !== 'admin') {
+    if (saved && saved.toLowerCase() !== 'admin') {
       setRecentUser(saved);
-      if (loginMode === 'user') {
-        setUsername(saved);
-      }
+      setUsername(saved);
     }
-  }, [loginMode]);
-
-  const handleTabSwitch = (mode) => {
-    setLoginMode(mode);
-    if (mode === 'admin') {
-      setUsername('admin');
-      setPassword('password123');
-    } else {
-      setUsername(recentUser || '');
-      setPassword('');
-    }
-  };
+  }, []);
 
   const handleQuickLoginAsRecent = () => {
     setUsername(recentUser);
@@ -50,14 +37,18 @@ const LoginPage = () => {
 
     setLoading(true);
     try {
-      const loggedIn = await login(username, password);
-      // Remember only this user's username on this browser
-      if (username.toLowerCase() !== 'admin') {
-        localStorage.setItem('axlero_recent_user', username);
-      }
-      toast.success(`Welcome back, ${loggedIn.username}!`);
+      const loggedIn = await login(username.trim(), password);
       
-      // If admin logs in, navigate directly to admin panel or workspaces
+      // If a regular user logs in, remember only their username on this device
+      // Admin is strictly never saved to device storage so admin remains completely hidden
+      if (loggedIn.username.toLowerCase() !== 'admin') {
+        localStorage.setItem('axlero_recent_user', loggedIn.username);
+      }
+
+      toast.success(`Welcome back, ${loggedIn.username}!`);
+
+      // If the authenticated account has ADMIN role, route them to Admin Panel
+      // Standard users are routed to their tenant workspaces
       if (loggedIn.role?.includes('ADMIN')) {
         navigate('/admin');
       } else {
@@ -89,144 +80,58 @@ const LoginPage = () => {
             <span className="badge-pulse"></span>
             Enterprise Data Platform
           </div>
+          <h2>Sign In</h2>
+          <p>Access your enterprise workspaces and analytical dashboards</p>
         </div>
 
-        {/* Portal Mode Tabs */}
-        <div className="login-mode-tabs">
-          <button
-            type="button"
-            className={`tab-btn ${loginMode === 'user' ? 'tab-active' : ''}`}
-            onClick={() => handleTabSwitch('user')}
-          >
-            <FiUser /> User Sign In
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${loginMode === 'admin' ? 'tab-active tab-admin-active' : ''}`}
-            onClick={() => handleTabSwitch('admin')}
-          >
-            <FiShield /> Admin Portal
-          </button>
-        </div>
-
-        {/* User Portal View */}
-        {loginMode === 'user' ? (
-          <div>
-            <div className="mode-desc">
-              <h2>User Sign In</h2>
-              <p>Access your private tenant workspaces and data dashboards</p>
+        {/* Device Recognized User Quick Fill (standard users only, admin is never shown) */}
+        {recentUser && (
+          <div className="personal-quick-fill" onClick={handleQuickLoginAsRecent}>
+            <div className="quick-fill-avatar">{recentUser.charAt(0).toUpperCase()}</div>
+            <div className="quick-fill-info">
+              <span className="quick-fill-label">Recognized on this device</span>
+              <span className="quick-fill-name">{recentUser}</span>
             </div>
-
-            {/* Quick Fill for THIS User Only (if previously signed in on this device) */}
-            {recentUser && (
-              <div className="personal-quick-fill" onClick={handleQuickLoginAsRecent}>
-                <div className="quick-fill-avatar">{recentUser.charAt(0).toUpperCase()}</div>
-                <div className="quick-fill-info">
-                  <span className="quick-fill-label">Recognized on this device</span>
-                  <span className="quick-fill-name">{recentUser}</span>
-                </div>
-                <FiArrowRight className="quick-fill-arrow" />
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="login-form">
-              <div className="input-group">
-                <FiUser className="input-icon" />
-                <input
-                  type="text"
-                  placeholder="Username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
-                  required
-                />
-              </div>
-
-              <div className="input-group">
-                <FiLock className="input-icon" />
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
-
-              <button type="submit" className="login-btn" disabled={loading}>
-                {loading ? 'Authenticating...' : 'Sign In as User'}
-              </button>
-            </form>
-
-            <div className="login-footer">
-              <p>
-                Don&apos;t have an account?{' '}
-                <Link to="/register" className="login-link">Create one</Link>
-              </p>
-            </div>
-          </div>
-        ) : (
-          /* Admin Portal View */
-          <div>
-            <div className="mode-desc admin-mode-desc">
-              <div className="admin-sec-badge">
-                <FiShield /> Privileged Administration Access
-              </div>
-              <h2>Admin Authentication</h2>
-              <p>Global system management, user directory, active status control, and platform monitoring</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="login-form">
-              <div className="input-group">
-                <FiUser className="input-icon" />
-                <input
-                  type="text"
-                  placeholder="Admin Username or Email (admin@axlero.com)"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
-                  required
-                />
-              </div>
-
-              <div className="input-group">
-                <FiLock className="input-icon" />
-                <input
-                  type="password"
-                  placeholder="Admin Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
-
-              <button type="submit" className="login-btn btn-admin-submit" disabled={loading}>
-                {loading ? 'Verifying Admin Privileges...' : 'Sign In as Administrator'}
-              </button>
-            </form>
-
-            <div className="admin-credentials-hint">
-              <div className="hint-header">
-                <FiZap />
-                <span>Admin Credentials</span>
-              </div>
-              <div className="hint-pill">
-                <code>Username: admin | Password: password123</code>
-              </div>
-            </div>
-
-            <div className="login-footer">
-              <p>
-                Return to standard{' '}
-                <button type="button" className="btn-text-link" onClick={() => handleTabSwitch('user')}>
-                  User Login
-                </button>
-              </p>
-            </div>
+            <FiArrowRight className="quick-fill-arrow" />
           </div>
         )}
+
+        <form onSubmit={handleSubmit} className="login-form">
+          <div className="input-group">
+            <FiUser className="input-icon" />
+            <input
+              type="text"
+              placeholder="Username or Email"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              required
+            />
+          </div>
+
+          <div className="input-group">
+            <FiLock className="input-icon" />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </div>
+
+          <button type="submit" className="login-btn" disabled={loading}>
+            {loading ? 'Authenticating...' : 'Sign In'}
+          </button>
+        </form>
+
+        <div className="login-footer">
+          <p>
+            Don&apos;t have an account?{' '}
+            <Link to="/register" className="login-link">Create one</Link>
+          </p>
+        </div>
       </div>
     </div>
   );

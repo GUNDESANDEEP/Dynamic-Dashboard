@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import adminService from '../services/adminService';
 import { toast } from 'react-toastify';
 import {
@@ -17,11 +19,20 @@ import {
 import './AdminPage.css';
 
 const AdminPage = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
+
+  useEffect(() => {
+    if (user && !user.role?.includes('ADMIN')) {
+      toast.error('Access restricted: Administrator privileges required.');
+      navigate('/workspaces');
+    }
+  }, [user, navigate]);
 
   const loadData = useCallback(async () => {
     setLoading(true);

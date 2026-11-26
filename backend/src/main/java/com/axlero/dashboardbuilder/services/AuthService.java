@@ -69,9 +69,10 @@ public class AuthService {
         );
 
         String token = jwtTokenProvider.generateToken(authentication);
-        String username = authentication.getName();
+        String usernameOrEmail = authentication.getName();
 
-        User user = userRepository.findByUsername(username)
+        User user = userRepository.findByUsername(usernameOrEmail)
+                .or(() -> userRepository.findByEmail(usernameOrEmail))
                 .orElseThrow(() -> new RuntimeException("User not found after authentication"));
 
         user.setLastLoginAt(LocalDateTime.now());
