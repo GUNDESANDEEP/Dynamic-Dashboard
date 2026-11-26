@@ -45,8 +45,12 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('token', jwt);
     setToken(jwt);
     const decoded = decodeToken(jwt);
-    setUser(decoded);
-    return decoded;
+    const userObj = {
+      username: data.username || decoded?.username,
+      role: data.role || decoded?.role || 'ROLE_USER',
+    };
+    setUser(userObj);
+    return userObj;
   };
 
   const register = async (username, email, password) => {
@@ -55,8 +59,12 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('token', jwt);
     setToken(jwt);
     const decoded = decodeToken(jwt);
-    setUser(decoded);
-    return decoded;
+    const userObj = {
+      username: data.username || decoded?.username,
+      role: data.role || decoded?.role || 'ROLE_USER',
+    };
+    setUser(userObj);
+    return userObj;
   };
 
   const logout = () => {

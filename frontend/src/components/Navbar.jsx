@@ -37,6 +37,9 @@ const Navbar = () => {
           <div className="navbar-user">
             <FiUser className="navbar-user-icon" />
             <span className="navbar-username">{user.username}</span>
+            <span className={`navbar-role-pill ${user.role?.includes('ADMIN') ? 'role-admin' : 'role-user'}`}>
+              {user.role?.includes('ADMIN') ? '👑 Admin' : 'User'}
+            </span>
           </div>
         )}
         <button className="navbar-logout-btn" onClick={handleLogout}>
