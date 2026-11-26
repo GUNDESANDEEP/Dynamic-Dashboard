@@ -9,6 +9,7 @@ import WorkspacesPage from './pages/WorkspacesPage';
 import DashboardsPage from './pages/DashboardsPage';
 import DashboardViewPage from './pages/DashboardViewPage';
 import DatasetsPage from './pages/DatasetsPage';
+import AdminPage from './pages/AdminPage';
 import './App.css';
 
 const AuthenticatedLayout = () => (
@@ -45,6 +46,7 @@ const App = () => {
               <Route path="/workspaces/:workspaceId/dashboards" element={<DashboardsPage />} />
               <Route path="/dashboard/:id" element={<DashboardViewPage />} />
               <Route path="/datasets" element={<DatasetsPage />} />
+              <Route path="/admin" element={<AdminPage />} />
               <Route index element={<Navigate to="/workspaces" replace />} />
             </Route>
           </Route>

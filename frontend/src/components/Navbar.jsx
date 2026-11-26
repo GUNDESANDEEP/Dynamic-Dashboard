@@ -30,6 +30,11 @@ const Navbar = () => {
         <Link to="/datasets" className="navbar-link">
           Datasets
         </Link>
+        {user?.role?.includes('ADMIN') && (
+          <Link to="/admin" className="navbar-link navbar-admin-link">
+            🛡️ Admin Panel
+          </Link>
+        )}
       </div>
 
       <div className="navbar-right">

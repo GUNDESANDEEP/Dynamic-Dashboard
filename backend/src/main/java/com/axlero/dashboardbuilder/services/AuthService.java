@@ -74,6 +74,9 @@ public class AuthService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found after authentication"));
 
+        user.setLastLoginAt(LocalDateTime.now());
+        userRepository.save(user);
+
         return new AuthResponse(token, "Bearer", user.getUsername(), user.getRole().name());
     }
 }
