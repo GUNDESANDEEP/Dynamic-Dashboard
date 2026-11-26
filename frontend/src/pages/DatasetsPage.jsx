@@ -246,7 +246,7 @@ const DatasetsPage = () => {
                     required
                   />
                   <FiFileText className="upload-icon" />
-                  <p>{csvFile ? csvFile.name : 'Choose a .csv file from your computer'}</p>
+                  <p>{csvFile ? `${csvFile.name} (${(csvFile.size / (1024 * 1024)).toFixed(1)} MB)` : 'Choose a .csv file from your computer'}</p>
                   <span className="file-hint">Comma-separated values with headers in row 1</span>
                 </div>
               </div>
@@ -261,7 +261,7 @@ const DatasetsPage = () => {
                   Cancel
                 </button>
                 <button type="submit" className="btn-submit" disabled={uploading}>
-                  {uploading ? 'Importing Dataset...' : 'Connect Dataset'}
+                  {uploading ? 'Processing & Importing (please wait)...' : 'Connect Dataset'}
                 </button>
               </div>
             </form>

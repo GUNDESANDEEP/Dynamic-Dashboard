@@ -12,3 +12,4 @@ public interface CustomDatasetRepository extends JpaRepository<CustomDataset, Lo
     boolean existsByTableName(String tableName);
     void deleteByTableName(String tableName);
 }
+

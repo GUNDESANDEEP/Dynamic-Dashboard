@@ -159,14 +159,26 @@ public class DatasetService {
                 colNames.add(safeCol);
             }
 
-            // Read sample rows to infer column types
-            List<String[]> dataRows = new ArrayList<>();
+            // Read sample rows to infer column types, and collect rows for batch insertion
+            List<String[]> sampleRows = new ArrayList<>();
+            List<String[]> rowsToInsert = new ArrayList<>();
             String line;
-            while ((line = reader.readLine()) != null && dataRows.size() < 5000) {
+            final int MAX_ROWS = 25000;
+            int totalRead = 0;
+
+            while ((line = reader.readLine()) != null && totalRead < MAX_ROWS) {
                 if (!line.isBlank()) {
                     String[] cells = line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
-                    dataRows.add(cells);
+                    rowsToInsert.add(cells);
+                    if (sampleRows.size() < 1000) {
+                        sampleRows.add(cells);
+                    }
+                    totalRead++;
                 }
+            }
+
+            if (rowsToInsert.isEmpty()) {
+                throw new BadRequestException("CSV file contains no data rows");
             }
 
             // Infer numeric vs categorical
@@ -175,7 +187,7 @@ public class DatasetService {
                 boolean isNumeric = true;
                 List<String> samples = new ArrayList<>();
 
-                for (String[] row : dataRows) {
+                for (String[] row : sampleRows) {
                     if (colIdx < row.length) {
                         String val = row[colIdx].trim().replaceAll("^\"|\"$", "");
                         if (!val.isBlank() && samples.size() < 4) {
@@ -197,43 +209,65 @@ public class DatasetService {
             // Dynamically create table in PostgreSQL/H2 database
             StringBuilder createSql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(tableName).append(" (id BIGSERIAL PRIMARY KEY");
             for (ColumnInfo ci : colInfos) {
-                createSql.append(", ").append(ci.name()).append(" ").append(ci.numeric() ? "DOUBLE PRECISION" : "VARCHAR(255)");
+                createSql.append(", \"").append(ci.name()).append("\" ").append(ci.numeric() ? "DOUBLE PRECISION" : "VARCHAR(255)");
             }
             createSql.append(")");
 
             entityManager.joinTransaction();
             entityManager.createNativeQuery(createSql.toString()).executeUpdate();
 
-            // Insert rows
-            for (String[] row : dataRows) {
-                StringBuilder insertSql = new StringBuilder("INSERT INTO ").append(tableName).append(" (");
-                StringBuilder valSql = new StringBuilder("VALUES (");
-                boolean first = true;
+            // High-performance batch insert (500 rows per batch)
+            int batchSize = 500;
+            StringBuilder batchSql = new StringBuilder();
+            int currentBatchCount = 0;
 
+            StringBuilder insertHeader = new StringBuilder("INSERT INTO ").append(tableName).append(" (");
+            for (int i = 0; i < colNames.size(); i++) {
+                if (i > 0) insertHeader.append(", ");
+                insertHeader.append("\"").append(colNames.get(i)).append("\"");
+            }
+            insertHeader.append(") VALUES ");
+
+            for (String[] row : rowsToInsert) {
+                if (currentBatchCount == 0) {
+                    batchSql.append(insertHeader);
+                } else {
+                    batchSql.append(", ");
+                }
+
+                batchSql.append("(");
                 for (int i = 0; i < colNames.size(); i++) {
+                    if (i > 0) batchSql.append(", ");
                     if (i < row.length) {
-                        if (!first) {
-                            insertSql.append(", ");
-                            valSql.append(", ");
-                        }
-                        first = false;
-                        insertSql.append(colNames.get(i));
-
                         String rawVal = row[i].trim().replaceAll("^\"|\"$", "");
                         if (colInfos.get(i).numeric()) {
                             try {
                                 double d = Double.parseDouble(rawVal);
-                                valSql.append(d);
+                                batchSql.append(d);
                             } catch (Exception e) {
-                                valSql.append("0.0");
+                                batchSql.append("0.0");
                             }
                         } else {
-                            valSql.append("'").append(rawVal.replace("'", "''")).append("'");
+                            batchSql.append("'").append(rawVal.replace("'", "''")).append("'");
                         }
+                    } else {
+                        batchSql.append(colInfos.get(i).numeric() ? "0.0" : "''");
                     }
                 }
-                insertSql.append(") ").append(valSql).append(")");
-                entityManager.createNativeQuery(insertSql.toString()).executeUpdate();
+                batchSql.append(")");
+                currentBatchCount++;
+
+                if (currentBatchCount >= batchSize) {
+                    entityManager.joinTransaction();
+                    entityManager.createNativeQuery(batchSql.toString()).executeUpdate();
+                    batchSql.setLength(0);
+                    currentBatchCount = 0;
+                }
+            }
+
+            if (currentBatchCount > 0) {
+                entityManager.joinTransaction();
+                entityManager.createNativeQuery(batchSql.toString()).executeUpdate();
             }
 
             // Register table in MetricService whitelist
@@ -242,12 +276,13 @@ public class DatasetService {
             // Serialize column metadata to JSON
             String columnsJson = objectMapper.writeValueAsString(colInfos);
 
+            String desc = "Uploaded CSV dataset with " + rowsToInsert.size() + " records.";
             // Save CustomDataset entity in PostgreSQL for permanent persistence
             CustomDataset customDataset = new CustomDataset(
                     name,
                     tableName,
-                    "Uploaded CSV dataset with " + dataRows.size() + " records.",
-                    (long) dataRows.size(),
+                    desc,
+                    (long) rowsToInsert.size(),
                     columnsJson
             );
             customDatasetRepository.save(customDataset);
@@ -256,7 +291,7 @@ public class DatasetService {
                     tableName,
                     name,
                     customDataset.getDescription(),
-                    dataRows.size(),
+                    rowsToInsert.size(),
                     colInfos
             );
         } catch (BadRequestException e) {
