@@ -36,15 +36,19 @@ const DashboardGrid = ({ widgets, metricData, onLayoutChange, onAddWidget, onDel
         onLayoutChange={handleLayoutChange}
         isDraggable={true}
         isResizable={true}
+        draggableCancel=".widget-delete-btn, .no-drag, button"
         compactType="vertical"
         margin={[16, 16]}
       >
         {widgets.map((widget) => (
           <div key={String(widget.id)} className="grid-item">
             <button
-              className="widget-delete-btn"
+              className="widget-delete-btn no-drag"
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                e.preventDefault();
                 if (onDeleteWidget) onDeleteWidget(widget.id);
               }}
               title="Delete widget"

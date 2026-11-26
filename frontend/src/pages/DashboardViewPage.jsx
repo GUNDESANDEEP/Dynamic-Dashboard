@@ -112,15 +112,17 @@ const DashboardViewPage = () => {
   };
 
   const handleDeleteWidget = async (widgetId) => {
-    if (!window.confirm('Delete this widget?')) return;
+    if (!window.confirm('Are you sure you want to delete this widget?')) return;
 
     try {
+      setWidgets((prev) => prev.filter((w) => w.id !== widgetId));
       await widgetService.deleteWidget(widgetId);
-      toast.success('Widget deleted');
+      toast.success('Widget deleted successfully');
       const widgetList = await fetchWidgets();
       await fetchMetricData(widgetList);
     } catch (error) {
-      toast.error('Failed to delete widget');
+      toast.error('Failed to delete widget: ' + (error.response?.data?.message || error.message));
+      fetchWidgets();
     }
   };
 

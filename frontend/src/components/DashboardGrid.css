@@ -22,25 +22,30 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 28px;
-  height: 28px;
-  background: rgba(239, 68, 68, 0.1);
-  border: none;
+  width: 30px;
+  height: 30px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 50%;
   color: #ef4444;
-  font-size: 1.2rem;
+  font-size: 1.3rem;
+  font-weight: bold;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
-  opacity: 0;
+  z-index: 100;
+  pointer-events: auto;
+  opacity: 0.85;
   transition: all 0.2s;
   line-height: 1;
 }
 
 .grid-item:hover .widget-delete-btn {
   opacity: 1;
+  background: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
 }
 
 .widget-delete-btn:hover {
