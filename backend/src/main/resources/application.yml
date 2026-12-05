@@ -2,16 +2,26 @@ server:
   port: 8085
 
 spring:
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
   servlet:
     multipart:
       enabled: true
       max-file-size: 200MB
       max-request-size: 200MB
   datasource:
-    url: jdbc:postgresql://localhost:5432/dashboard_builder_db
-    username: postgres
-    password: postgres
+    url: ${DB_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require}
+    username: ${DB_USERNAME:axlero_app.hgyhmlqqaqorcoirzaad}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: AxleroSupabasePool
+      maximum-pool-size: 8
+      minimum-idle: 2
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      keepalive-time: 180000
 
   jpa:
     hibernate:

@@ -1,5 +1,6 @@
 package com.axlero.dashboardbuilder.controllers;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +16,9 @@ public class HomeController {
 
     private final JdbcTemplate jdbcTemplate;
 
+    @Value("${spring.datasource.url:}")
+    private String datasourceUrl;
+
     public HomeController(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -24,16 +28,25 @@ public class HomeController {
         boolean dbConnected = false;
         int salesCount = 0;
         int userCount = 0;
+        String dbVersion = "PostgreSQL (Supabase)";
 
         try {
             salesCount = jdbcTemplate.queryForObject("SELECT count(*) FROM sales_data", Integer.class);
             userCount = jdbcTemplate.queryForObject("SELECT count(*) FROM users", Integer.class);
+            String rawVersion = jdbcTemplate.queryForObject("SELECT version()", String.class);
+            if (rawVersion != null && rawVersion.contains(" ")) {
+                String[] parts = rawVersion.split("\\s+");
+                if (parts.length >= 2) {
+                    dbVersion = parts[0] + " " + parts[1] + " (Supabase Cloud)";
+                }
+            }
             dbConnected = true;
         } catch (Exception ignored) {
         }
 
         String statusColor = dbConnected ? "#4ade80" : "#f87171";
-        String statusText = dbConnected ? "Connected (Port 5432)" : "Disconnected";
+        String statusText = dbConnected ? "Connected (Supabase Cloud)" : "Disconnected";
+        String safeUrl = datasourceUrl != null ? datasourceUrl.replaceAll("\\?.*$", "") : "N/A";
 
         String template = """
             <!DOCTYPE html>
@@ -151,7 +164,7 @@ public class HomeController {
                         <span class="badge-dot"></span> Backend Live &amp; Healthy
                     </div>
                     <h1>Axlero Dashboard Builder Backend</h1>
-                    <p class="sub">Spring Boot 3.2.5 REST API connected to PostgreSQL 16</p>
+                    <p class="sub">Spring Boot 3.2.5 REST API permanently connected to Supabase PostgreSQL</p>
 
                     <div class="info-box">
                         <div class="info-row">
@@ -160,11 +173,11 @@ public class HomeController {
                         </div>
                         <div class="info-row">
                             <span class="info-label">Database Engine:</span>
-                            <span class="info-value">PostgreSQL 16.1 (x86_64)</span>
+                            <span class="info-value">{{DB_VERSION}}</span>
                         </div>
                         <div class="info-row">
                             <span class="info-label">Datasource URL:</span>
-                            <span class="info-value">jdbc:postgresql://localhost:5432/dashboard_builder_db</span>
+                            <span class="info-value">{{DATASOURCE_URL}}</span>
                         </div>
                         <div class="info-row">
                             <span class="info-label">Sales Records (sales_data):</span>
@@ -188,17 +201,33 @@ public class HomeController {
         return template
                 .replace("{{STATUS_COLOR}}", statusColor)
                 .replace("{{STATUS_TEXT}}", statusText)
+                .replace("{{DB_VERSION}}", dbVersion)
+                .replace("{{DATASOURCE_URL}}", safeUrl)
                 .replace("{{SALES_COUNT}}", String.valueOf(salesCount))
                 .replace("{{USER_COUNT}}", String.valueOf(userCount));
     }
 
     @GetMapping(value = {"/health", "/api/health"}, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> health() {
+        boolean dbConnected = false;
+        String dbVersion = "Supabase PostgreSQL";
+        try {
+            String rawVersion = jdbcTemplate.queryForObject("SELECT version()", String.class);
+            if (rawVersion != null && rawVersion.contains(" ")) {
+                String[] parts = rawVersion.split("\\s+");
+                if (parts.length >= 2) {
+                    dbVersion = parts[0] + " " + parts[1] + " (Supabase)";
+                }
+            }
+            dbConnected = true;
+        } catch (Exception ignored) {
+        }
+
         Map<String, Object> status = new LinkedHashMap<>();
-        status.put("status", "UP");
+        status.put("status", dbConnected ? "UP" : "DEGRADED");
         status.put("timestamp", LocalDateTime.now());
-        status.put("database", "PostgreSQL 16");
-        status.put("connected", true);
+        status.put("database", dbVersion);
+        status.put("connected", dbConnected);
         status.put("swagger", "/swagger-ui/index.html");
         status.put("frontend", "http://localhost:5173");
         return ResponseEntity.ok(status);
