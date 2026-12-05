@@ -1,7 +1,16 @@
 import axios from 'axios';
 
+const resolveApiBaseUrl = () => {
+  const raw = import.meta.env.VITE_API_URL?.trim();
+  if (!raw) {
+    return 'http://localhost:8085/api';
+  }
+  const clean = raw.replace(/\/+$/, '');
+  return clean.endsWith('/api') ? clean : `${clean}/api`;
+};
+
 const api = axios.create({
-  baseURL: 'http://localhost:8085/api',
+  baseURL: resolveApiBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -24,7 +33,9 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/login';
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }

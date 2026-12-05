@@ -19,6 +19,9 @@ public class HomeController {
     @Value("${spring.datasource.url:}")
     private String datasourceUrl;
 
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
     public HomeController(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -190,7 +193,7 @@ public class HomeController {
                     </div>
 
                     <div class="btn-group">
-                        <a href="http://localhost:5173" class="btn btn-primary" target="_blank">Open React App (5173)</a>
+                        <a href="{{FRONTEND_URL}}" class="btn btn-primary" target="_blank">Open React App</a>
                         <a href="/swagger-ui/index.html" class="btn btn-secondary">Open Swagger API Docs</a>
                     </div>
                 </div>
@@ -204,7 +207,8 @@ public class HomeController {
                 .replace("{{DB_VERSION}}", dbVersion)
                 .replace("{{DATASOURCE_URL}}", safeUrl)
                 .replace("{{SALES_COUNT}}", String.valueOf(salesCount))
-                .replace("{{USER_COUNT}}", String.valueOf(userCount));
+                .replace("{{USER_COUNT}}", String.valueOf(userCount))
+                .replace("{{FRONTEND_URL}}", frontendUrl);
     }
 
     @GetMapping(value = {"/health", "/api/health"}, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -229,7 +233,7 @@ public class HomeController {
         status.put("database", dbVersion);
         status.put("connected", dbConnected);
         status.put("swagger", "/swagger-ui/index.html");
-        status.put("frontend", "http://localhost:5173");
+        status.put("frontend", frontendUrl);
         return ResponseEntity.ok(status);
     }
 }

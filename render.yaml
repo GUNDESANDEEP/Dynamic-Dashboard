@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: axlero-dashboard-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DB_URL
+        value: jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require
+      - key: DB_USERNAME
+        value: axlero_app.hgyhmlqqaqorcoirzaad
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_CORS_ORIGINS
+        value: https://axlero-dashboard-frontend.onrender.com,https://*.vercel.app,http://localhost:5173
+
+  - type: web
+    name: axlero-dashboard-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: axlero-dashboard-backend
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

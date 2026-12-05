@@ -1,5 +1,5 @@
 server:
-  port: 8085
+  port: ${PORT:8085}
 
 spring:
   config:
@@ -39,8 +39,11 @@ spring:
 
 app:
   jwt:
-    secret: dGhpc0lzQVZlcnlMb25nU2VjcmV0S2V5Rm9ySldUQXV0aGVudGljYXRpb25JblRoZURhc2hib2FyZEJ1aWxkZXJBcHA=
+    secret: ${JWT_SECRET:dGhpc0lzQVZlcnlMb25nU2VjcmV0S2V5Rm9ySldUQXV0aGVudGljYXRpb25JblRoZURhc2hib2FyZEJ1aWxkZXJBcHA=}
     expiration-ms: 86400000
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://localhost:3000,https://*.vercel.app,https://*.onrender.com,https://*.netlify.app}
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
 
 springdoc:
   api-docs:
