@@ -76,8 +76,25 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("User not found after authentication"));
 
         user.setLastLoginAt(LocalDateTime.now());
+        user.setPasswordResetRequested(false);
+        user.setResetRequestedAt(null);
         userRepository.save(user);
 
         return new AuthResponse(token, "Bearer", user.getUsername(), user.getRole().name());
+    }
+
+    @Transactional
+    public void requestPasswordReset(String usernameOrEmail) {
+        if (usernameOrEmail == null || usernameOrEmail.isBlank()) {
+            return;
+        }
+        String identifier = usernameOrEmail.trim();
+        userRepository.findByUsername(identifier)
+                .or(() -> userRepository.findByEmail(identifier))
+                .ifPresent(user -> {
+                    user.setPasswordResetRequested(true);
+                    user.setResetRequestedAt(LocalDateTime.now());
+                    userRepository.save(user);
+                });
     }
 }

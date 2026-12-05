@@ -28,6 +28,11 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(nullable = false)
+    private boolean passwordResetRequested = false;
+
+    private LocalDateTime resetRequestedAt;
+
     private LocalDateTime lastLoginAt;
 
     private LocalDateTime createdAt;
@@ -100,6 +105,22 @@ public class User {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public boolean isPasswordResetRequested() {
+        return passwordResetRequested;
+    }
+
+    public void setPasswordResetRequested(boolean passwordResetRequested) {
+        this.passwordResetRequested = passwordResetRequested;
+    }
+
+    public LocalDateTime getResetRequestedAt() {
+        return resetRequestedAt;
+    }
+
+    public void setResetRequestedAt(LocalDateTime resetRequestedAt) {
+        this.resetRequestedAt = resetRequestedAt;
     }
 
     public LocalDateTime getLastLoginAt() {

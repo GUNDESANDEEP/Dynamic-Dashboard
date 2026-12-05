@@ -10,6 +10,11 @@ export const authService = {
     const response = await api.post('/auth/register', { username, email, password });
     return response.data;
   },
+
+  forgotPassword: async (usernameOrEmail) => {
+    const response = await api.post('/auth/forgot-password', { usernameOrEmail });
+    return response.data;
+  },
 };
 
 export default authService;

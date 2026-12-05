@@ -1,6 +1,7 @@
 package com.axlero.dashboardbuilder.controllers;
 
 import com.axlero.dashboardbuilder.dto.auth.AuthResponse;
+import com.axlero.dashboardbuilder.dto.auth.ForgotPasswordRequest;
 import com.axlero.dashboardbuilder.dto.auth.LoginRequest;
 import com.axlero.dashboardbuilder.dto.auth.RegisterRequest;
 import com.axlero.dashboardbuilder.services.AuthService;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -37,5 +40,14 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Request password reset", description = "Submits a password reset request to platform administrators")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.requestPasswordReset(request.usernameOrEmail());
+        return ResponseEntity.ok(Map.of(
+                "message", "If an account matches that username or email, a password reset request has been sent to the administrator."
+        ));
     }
 }

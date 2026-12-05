@@ -8,6 +8,8 @@ public record AdminUserDto(
         String email,
         String role,
         boolean active,
+        boolean passwordResetRequested,
+        LocalDateTime resetRequestedAt,
         LocalDateTime createdAt,
         LocalDateTime lastLoginAt,
         int workspaceCount

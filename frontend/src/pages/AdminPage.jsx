@@ -15,6 +15,10 @@ import {
   FiXCircle,
   FiToggleLeft,
   FiToggleRight,
+  FiKey,
+  FiTrash2,
+  FiAlertTriangle,
+  FiX,
 } from 'react-icons/fi';
 import './AdminPage.css';
 
@@ -26,6 +30,11 @@ const AdminPage = () => {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
+
+  // Modals state
+  const [resetTarget, setResetTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   useEffect(() => {
     if (user && !user.role?.includes('ADMIN')) {
@@ -54,24 +63,67 @@ const AdminPage = () => {
     loadData();
   }, [loadData]);
 
-  const handleToggleStatus = async (user) => {
-    const action = user.active ? 'deactivate' : 'activate';
-    if (!window.confirm(`Are you sure you want to ${action} account "${user.username}"?`)) {
+  const handleToggleStatus = async (targetUser) => {
+    const action = targetUser.active ? 'deactivate' : 'activate';
+    if (!window.confirm(`Are you sure you want to ${action} account "${targetUser.username}"?`)) {
       return;
     }
 
-    setActionLoading(user.id);
+    setActionLoading(targetUser.id);
     try {
-      const updated = await adminService.toggleUserStatus(user.id);
-      toast.success(`User "${user.username}" is now ${updated.active ? 'Active' : 'Deactivated'}`);
+      const updated = await adminService.toggleUserStatus(targetUser.id);
+      toast.success(`User "${targetUser.username}" is now ${updated.active ? 'Active' : 'Deactivated'}`);
       setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, active: updated.active } : u))
+        prev.map((u) => (u.id === targetUser.id ? updated : u))
       );
-      // Refresh stats
       const statsData = await adminService.getStats();
       setStats(statsData);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update user status');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const openResetModal = (targetUser) => {
+    setResetTarget(targetUser);
+    setNewPassword('');
+  };
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!resetTarget || newPassword.length < 6) {
+      toast.error('Password must be at least 6 characters.');
+      return;
+    }
+
+    setActionLoading(resetTarget.id);
+    try {
+      const updated = await adminService.resetUserPassword(resetTarget.id, newPassword);
+      toast.success(`Password updated for "${resetTarget.username}".`);
+      setUsers((prev) => prev.map((u) => (u.id === resetTarget.id ? updated : u)));
+      setResetTarget(null);
+      setNewPassword('');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to reset password');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmDeleteUser = async () => {
+    if (!deleteTarget) return;
+
+    setActionLoading(deleteTarget.id);
+    try {
+      const res = await adminService.deleteUser(deleteTarget.id);
+      toast.success(res.message || `User "${deleteTarget.username}" and all their data deleted.`);
+      setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      const statsData = await adminService.getStats();
+      setStats(statsData);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete user');
     } finally {
       setActionLoading(null);
     }
@@ -104,7 +156,7 @@ const AdminPage = () => {
             <FiShield /> Axlero Administrator Control Center
           </div>
           <h1>System User Directory & Metrics</h1>
-          <p>Inspect platform accounts, check active/inactive status, and manage workspace access.</p>
+          <p>Inspect platform accounts, reset forgotten passwords, manage status, or permanently remove user data.</p>
         </div>
         <button className="btn-refresh" onClick={loadData} title="Refresh Admin Data">
           <FiRefreshCw className={loading ? 'spinning' : ''} /> Refresh
@@ -164,7 +216,7 @@ const AdminPage = () => {
         <div className="table-header-bar">
           <div className="table-title">
             <h3>Registered Users ({filteredUsers.length})</h3>
-            <span>Real-time account status and login history</span>
+            <span>Real-time account status, password reset requests, and workspace access</span>
           </div>
           <div className="table-search">
             <FiSearch className="search-icon" />
@@ -198,7 +250,7 @@ const AdminPage = () => {
                   <th>Workspaces</th>
                   <th>Created</th>
                   <th>Last Login</th>
-                  <th>Action</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,6 +261,11 @@ const AdminPage = () => {
                       <div className="user-info-text">
                         <span className="user-name">{u.username}</span>
                         <span className="user-id">ID: #{u.id}</span>
+                        {u.passwordResetRequested && (
+                          <span className="reset-request-pill" title="User requested password reset">
+                            <FiKey /> Reset Requested
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="email-cell">{u.email || '—'}</td>
@@ -232,14 +289,35 @@ const AdminPage = () => {
                       {u.role === 'ROLE_ADMIN' ? (
                         <span className="admin-protected-label">Protected</span>
                       ) : (
-                        <button
-                          className={`btn-toggle-status ${u.active ? 'btn-deactivate' : 'btn-activate'}`}
-                          onClick={() => handleToggleStatus(u)}
-                          disabled={actionLoading === u.id}
-                        >
-                          {u.active ? <FiToggleRight /> : <FiToggleLeft />}
-                          {u.active ? 'Deactivate' : 'Activate'}
-                        </button>
+                        <div className="admin-action-group">
+                          <button
+                            className={`btn-toggle-status ${u.active ? 'btn-deactivate' : 'btn-activate'}`}
+                            onClick={() => handleToggleStatus(u)}
+                            disabled={actionLoading === u.id}
+                            title={u.active ? 'Deactivate user' : 'Activate user'}
+                          >
+                            {u.active ? <FiToggleRight /> : <FiToggleLeft />}
+                            {u.active ? 'Deactivate' : 'Activate'}
+                          </button>
+
+                          <button
+                            className={`btn-action-reset ${u.passwordResetRequested ? 'btn-reset-urgent' : ''}`}
+                            onClick={() => openResetModal(u)}
+                            disabled={actionLoading === u.id}
+                            title="Assign new password"
+                          >
+                            <FiKey /> Reset PW
+                          </button>
+
+                          <button
+                            className="btn-action-delete"
+                            onClick={() => setDeleteTarget(u)}
+                            disabled={actionLoading === u.id}
+                            title="Permanently delete user and all their workspaces, dashboards, and widgets"
+                          >
+                            <FiTrash2 /> Delete
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -249,6 +327,91 @@ const AdminPage = () => {
           </div>
         )}
       </div>
+
+      {/* Password Reset Modal */}
+      {resetTarget && (
+        <div className="admin-modal-overlay" onClick={() => setResetTarget(null)}>
+          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <h3><FiKey /> Reset Password for {resetTarget.username}</h3>
+              <button className="modal-close-btn" onClick={() => setResetTarget(null)}>
+                <FiX />
+              </button>
+            </div>
+            <form onSubmit={handleResetPasswordSubmit} className="admin-modal-body">
+              <p>
+                Assign a new password for <strong>{resetTarget.username}</strong> ({resetTarget.email}).
+                They can sign in immediately with this password.
+              </p>
+              <label className="modal-label" htmlFor="admin-new-pw">New Password (min 6 characters)</label>
+              <input
+                id="admin-new-pw"
+                type="text"
+                className="modal-input"
+                placeholder="Enter new temporary password..."
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={6}
+                required
+                autoFocus
+              />
+              <div className="admin-modal-actions">
+                <button type="button" className="btn-modal-cancel" onClick={() => setResetTarget(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-modal-confirm"
+                  disabled={actionLoading === resetTarget.id || newPassword.length < 6}
+                >
+                  {actionLoading === resetTarget.id ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Entire User Confirmation Modal */}
+      {deleteTarget && (
+        <div className="admin-modal-overlay" onClick={() => setDeleteTarget(null)}>
+          <div className="admin-modal-card admin-modal-danger" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <h3 className="danger-title"><FiAlertTriangle /> Permanently Delete User & All Data</h3>
+              <button className="modal-close-btn" onClick={() => setDeleteTarget(null)}>
+                <FiX />
+              </button>
+            </div>
+            <div className="admin-modal-body">
+              <p>
+                Are you sure you want to permanently delete <strong>{deleteTarget.username}</strong> ({deleteTarget.email})?
+              </p>
+              <div className="danger-warning-box">
+                This will permanently remove:
+                <ul>
+                  <li>The user account and credentials</li>
+                  <li>All workspaces owned by {deleteTarget.username} ({deleteTarget.workspaceCount} workspace(s))</li>
+                  <li>All dashboards and chart widgets created by {deleteTarget.username}</li>
+                </ul>
+                <strong>This action cannot be undone.</strong>
+              </div>
+              <div className="admin-modal-actions">
+                <button type="button" className="btn-modal-cancel" onClick={() => setDeleteTarget(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-modal-danger"
+                  onClick={handleConfirmDeleteUser}
+                  disabled={actionLoading === deleteTarget.id}
+                >
+                  {actionLoading === deleteTarget.id ? 'Deleting...' : 'Delete Entirely'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

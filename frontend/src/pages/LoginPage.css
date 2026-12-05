@@ -479,3 +479,76 @@
 .btn-text-link:hover {
   color: #3730a3;
 }
+
+/* ====================================================================
+   FORGOT PASSWORD LINK & PANEL
+   ==================================================================== */
+.forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+
+.btn-forgot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  color: #4f46e5;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+  transition: color 0.15s ease;
+}
+
+.btn-forgot-link:hover {
+  color: #3730a3;
+  text-decoration: underline;
+}
+
+.btn-back-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-back-login:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.reset-sent-box {
+  text-align: center;
+  padding: 16px 8px 4px;
+}
+
+.reset-sent-icon {
+  font-size: 2.5rem;
+  color: #10b981;
+  margin-bottom: 10px;
+}
+
+.reset-sent-box h3 {
+  margin: 0 0 8px 0;
+  color: #0f172a;
+  font-size: 1.15rem;
+}
+
+.reset-sent-box p {
+  margin: 0 0 20px 0;
+  color: #64748b;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
