@@ -3,9 +3,12 @@ package com.axlero.dashboardbuilder.services;
 import com.axlero.dashboardbuilder.dto.auth.AuthResponse;
 import com.axlero.dashboardbuilder.dto.auth.LoginRequest;
 import com.axlero.dashboardbuilder.dto.auth.RegisterRequest;
+import com.axlero.dashboardbuilder.dto.auth.ResetPasswordRequest;
 import com.axlero.dashboardbuilder.entities.User;
 import com.axlero.dashboardbuilder.entities.enums.Role;
+import com.axlero.dashboardbuilder.exceptions.BadRequestException;
 import com.axlero.dashboardbuilder.exceptions.DuplicateResourceException;
+import com.axlero.dashboardbuilder.exceptions.UnauthorizedException;
 import com.axlero.dashboardbuilder.repositories.UserRepository;
 import com.axlero.dashboardbuilder.security.JwtTokenProvider;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -96,5 +99,28 @@ public class AuthService {
                     user.setResetRequestedAt(LocalDateTime.now());
                     userRepository.save(user);
                 });
+    }
+
+    @Transactional
+    public void resetPasswordSelfService(ResetPasswordRequest request) {
+        User user = userRepository.findByUsername(request.username().trim())
+                .orElseThrow(() -> new BadRequestException("Username and registered email do not match."));
+
+        if (!user.getEmail().equalsIgnoreCase(request.email().trim())) {
+            throw new BadRequestException("Username and registered email do not match.");
+        }
+
+        if (!user.isActive()) {
+            throw new UnauthorizedException("Your account has been deactivated by an administrator. Please contact support.");
+        }
+
+        if (user.getRole() == Role.ROLE_ADMIN) {
+            throw new BadRequestException("Administrator passwords cannot be reset from the public login screen.");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.setPasswordResetRequested(false);
+        user.setResetRequestedAt(null);
+        userRepository.save(user);
     }
 }

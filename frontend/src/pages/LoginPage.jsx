@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
 import { toast } from 'react-toastify';
-import { FiUser, FiLock, FiArrowRight, FiKey, FiArrowLeft, FiCheckCircle } from 'react-icons/fi';
+import { FiUser, FiLock, FiMail, FiArrowRight, FiKey, FiArrowLeft, FiCheckCircle } from 'react-icons/fi';
 import './LoginPage.css';
 
 const LoginPage = () => {
@@ -11,10 +11,16 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [recentUser, setRecentUser] = useState('');
+
+  // Self-service password reset state
   const [forgotMode, setForgotMode] = useState(false);
-  const [resetIdentifier, setResetIdentifier] = useState('');
-  const [resetSent, setResetSent] = useState(false);
+  const [resetUsername, setResetUsername] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetDone, setResetDone] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -44,8 +50,7 @@ const LoginPage = () => {
     try {
       const loggedIn = await login(username.trim(), password);
 
-      // If a regular user logs in, remember only their username on this device
-      // Admin is strictly never saved to device storage so admin remains completely hidden
+      // Remember only non-admin username on this browser
       if (loggedIn.username.toLowerCase() !== 'admin') {
         localStorage.setItem('axlero_recent_user', loggedIn.username);
       }
@@ -68,20 +73,34 @@ const LoginPage = () => {
     }
   };
 
-  const handleForgotSubmit = async (e) => {
+  const handleResetSubmit = async (e) => {
     e.preventDefault();
-    if (!resetIdentifier.trim()) {
-      toast.error('Please enter your username or email');
+    if (!resetUsername.trim() || !resetEmail.trim()) {
+      toast.error('Please enter both your username and registered email.');
+      return;
+    }
+    if (resetNewPassword.length < 6) {
+      toast.error('New password must be at least 6 characters.');
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      toast.error('Passwords do not match.');
       return;
     }
 
     setResetLoading(true);
     try {
-      const res = await authService.forgotPassword(resetIdentifier.trim());
-      setResetSent(true);
-      toast.success(res.message || 'Password reset request submitted.');
+      const res = await authService.resetPassword(
+        resetUsername.trim(),
+        resetEmail.trim(),
+        resetNewPassword
+      );
+      setResetDone(true);
+      setUsername(resetUsername.trim());
+      setPassword('');
+      toast.success(res.message || 'Password updated successfully!');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to submit password reset request.');
+      toast.error(error.response?.data?.message || 'Unable to reset password.');
     } finally {
       setResetLoading(false);
     }
@@ -89,8 +108,11 @@ const LoginPage = () => {
 
   const openForgotMode = () => {
     setForgotMode(true);
-    setResetSent(false);
-    setResetIdentifier(username && username.toLowerCase() !== 'admin' ? username : '');
+    setResetDone(false);
+    setResetUsername(username && username.toLowerCase() !== 'admin' ? username : '');
+    setResetEmail('');
+    setResetNewPassword('');
+    setResetConfirmPassword('');
   };
 
   return (
@@ -108,10 +130,10 @@ const LoginPage = () => {
             <span className="badge-pulse"></span>
             Enterprise Data Platform
           </div>
-          <h2>{forgotMode ? 'Reset Password' : 'Sign In'}</h2>
+          <h2>{forgotMode ? 'Reset Your Password' : 'Sign In'}</h2>
           <p>
             {forgotMode
-              ? 'Submit a password reset request for your account'
+              ? 'Verify your username and registered email to set a new password immediately'
               : 'Access your enterprise workspaces and analytical dashboards'}
           </p>
         </div>
@@ -175,37 +197,72 @@ const LoginPage = () => {
           </>
         ) : (
           <div className="forgot-panel">
-            {resetSent ? (
+            {resetDone ? (
               <div className="reset-sent-box">
                 <FiCheckCircle className="reset-sent-icon" />
-                <h3>Request Submitted</h3>
+                <h3>Password Updated!</h3>
                 <p>
-                  Your password reset request has been recorded. An administrator will assign you a
-                  new temporary password shortly so you can sign back in.
+                  Your password for <strong>{resetUsername}</strong> has been updated. You can now
+                  sign in immediately using your new password.
                 </p>
                 <button
                   type="button"
                   className="login-btn"
                   onClick={() => setForgotMode(false)}
                 >
-                  Back to Sign In
+                  Sign In Now
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleForgotSubmit} className="login-form">
+              <form onSubmit={handleResetSubmit} className="login-form">
                 <div className="input-group">
                   <FiUser className="input-icon" />
                   <input
                     type="text"
-                    placeholder="Enter your Username or Email"
-                    value={resetIdentifier}
-                    onChange={(e) => setResetIdentifier(e.target.value)}
+                    placeholder="Your Username"
+                    value={resetUsername}
+                    onChange={(e) => setResetUsername(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="input-group">
+                  <FiMail className="input-icon" />
+                  <input
+                    type="email"
+                    placeholder="Registered Email Address"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="input-group">
+                  <FiLock className="input-icon" />
+                  <input
+                    type="password"
+                    placeholder="New Password (min 6 characters)"
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    minLength={6}
+                    required
+                  />
+                </div>
+
+                <div className="input-group">
+                  <FiLock className="input-icon" />
+                  <input
+                    type="password"
+                    placeholder="Confirm New Password"
+                    value={resetConfirmPassword}
+                    onChange={(e) => setResetConfirmPassword(e.target.value)}
+                    minLength={6}
                     required
                   />
                 </div>
 
                 <button type="submit" className="login-btn" disabled={resetLoading}>
-                  {resetLoading ? 'Submitting Request...' : 'Request Password Reset'}
+                  {resetLoading ? 'Updating Password...' : 'Reset Password & Continue'}
                 </button>
 
                 <button

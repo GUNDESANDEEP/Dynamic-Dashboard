@@ -4,6 +4,7 @@ import com.axlero.dashboardbuilder.dto.auth.AuthResponse;
 import com.axlero.dashboardbuilder.dto.auth.ForgotPasswordRequest;
 import com.axlero.dashboardbuilder.dto.auth.LoginRequest;
 import com.axlero.dashboardbuilder.dto.auth.RegisterRequest;
+import com.axlero.dashboardbuilder.dto.auth.ResetPasswordRequest;
 import com.axlero.dashboardbuilder.services.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -48,6 +49,15 @@ public class AuthController {
         authService.requestPasswordReset(request.usernameOrEmail());
         return ResponseEntity.ok(Map.of(
                 "message", "If an account matches that username or email, a password reset request has been sent to the administrator."
+        ));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Self-service password reset", description = "Resets user password after verifying matching username and registered email")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPasswordSelfService(request);
+        return ResponseEntity.ok(Map.of(
+                "message", "Password reset successfully! You can now sign in with your new password."
         ));
     }
 }
