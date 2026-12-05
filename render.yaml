@@ -16,7 +16,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: APP_CORS_ORIGINS
-        value: https://axlero-dashboard-frontend.onrender.com,https://*.vercel.app,http://localhost:5173
+        value: https://gundesandeep.github.io,https://axlero-dashboard-frontend.onrender.com,https://*.vercel.app,http://localhost:5173
 
   - type: web
     name: axlero-dashboard-frontend

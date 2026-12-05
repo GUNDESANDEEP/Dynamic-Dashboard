@@ -41,7 +41,7 @@ const RegisterPage = () => {
       <div className="register-card">
         <div className="register-header">
           <div className="register-logo-banner">
-            <img src="/axlero-logo.jpg" alt="Axlero Enterprise Platform" className="register-brand-img" />
+            <img src={`${import.meta.env.BASE_URL}axlero-logo.jpg`} alt="Axlero Enterprise Platform" className="register-brand-img" />
           </div>
           <div className="register-badge">Enterprise Data Platform</div>
           <h2>Create Your Account</h2>

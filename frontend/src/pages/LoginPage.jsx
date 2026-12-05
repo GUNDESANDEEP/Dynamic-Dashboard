@@ -124,7 +124,7 @@ const LoginPage = () => {
         {/* Brand Banner */}
         <div className="login-header">
           <div className="login-logo-banner">
-            <img src="/axlero-logo.jpg" alt="Axlero Enterprise Platform" className="login-brand-img" />
+            <img src={`${import.meta.env.BASE_URL}axlero-logo.jpg`} alt="Axlero Enterprise Platform" className="login-brand-img" />
           </div>
           <div className="login-badge">
             <span className="badge-pulse"></span>

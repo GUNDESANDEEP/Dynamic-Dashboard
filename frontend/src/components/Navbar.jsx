@@ -17,7 +17,7 @@ const Navbar = () => {
       <div className="navbar-left">
         <Link to="/workspaces" className="navbar-brand">
           <div className="navbar-logo-wrap">
-            <img src="/axlero-logo.jpg" alt="Axlero" className="navbar-brand-logo" />
+            <img src={`${import.meta.env.BASE_URL}axlero-logo.jpg`} alt="Axlero" className="navbar-brand-logo" />
           </div>
           <span className="navbar-brand-text">Axlero Dashboard</span>
         </Link>
