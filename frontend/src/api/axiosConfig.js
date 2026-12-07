@@ -2,11 +2,14 @@ import axios from 'axios';
 
 const resolveApiBaseUrl = () => {
   const raw = import.meta.env.VITE_API_URL?.trim();
-  if (!raw) {
-    return 'http://localhost:8085/api';
+  if (raw) {
+    const clean = raw.replace(/\/+$/, '');
+    return clean.endsWith('/api') ? clean : `${clean}/api`;
   }
-  const clean = raw.replace(/\/+$/, '');
-  return clean.endsWith('/api') ? clean : `${clean}/api`;
+  if (typeof window !== 'undefined' && window.location.protocol === 'http:') {
+    return `http://${window.location.hostname}:8085/api`;
+  }
+  return 'http://localhost:8085/api';
 };
 
 const api = axios.create({
