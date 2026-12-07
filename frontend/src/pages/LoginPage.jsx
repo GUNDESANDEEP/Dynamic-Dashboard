@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
+import api from '../api/axiosConfig';
 import { toast } from 'react-toastify';
 import { FiUser, FiLock, FiMail, FiArrowRight, FiKey, FiArrowLeft, FiCheckCircle } from 'react-icons/fi';
 import './LoginPage.css';
@@ -63,10 +64,15 @@ const LoginPage = () => {
         navigate('/workspaces');
       }
     } catch (error) {
-      const message =
-        error.response?.data?.message ||
-        error.response?.data ||
-        'Authentication failed. Please check your credentials.';
+      let message;
+      if (!error.response) {
+        message = `Cannot reach backend server (${api.defaults.baseURL}). Please ensure the backend service is running.`;
+      } else {
+        message =
+          error.response?.data?.message ||
+          (typeof error.response?.data === 'string' ? error.response.data : null) ||
+          'Authentication failed. Please check your credentials.';
+      }
       toast.error(message);
     } finally {
       setLoading(false);
