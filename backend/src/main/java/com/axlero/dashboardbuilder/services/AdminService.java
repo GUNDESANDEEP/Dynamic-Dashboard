@@ -59,7 +59,8 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<AdminUserDto> getAllUsers() {
-        List<User> users = userRepository.findAll();
+        List<User> users = new ArrayList<>(userRepository.findAll());
+        users.sort((a, b) -> Long.compare(b.getId(), a.getId()));
         List<AdminUserDto> result = new ArrayList<>();
 
         for (User u : users) {

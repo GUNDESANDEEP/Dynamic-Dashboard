@@ -40,25 +40,31 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.username())) {
-            throw new DuplicateResourceException("Username '" + request.username() + "' is already taken");
+        String cleanUsername = request.username().trim();
+        String cleanEmail = request.email().trim().toLowerCase();
+
+        if (userRepository.existsByUsername(cleanUsername)) {
+            throw new DuplicateResourceException("Username '" + cleanUsername + "' is already taken");
         }
-        if (userRepository.existsByEmail(request.email())) {
-            throw new DuplicateResourceException("Email '" + request.email() + "' is already registered");
+        if (userRepository.existsByEmail(cleanEmail)) {
+            throw new DuplicateResourceException("Email '" + cleanEmail + "' is already registered");
         }
 
         User user = new User();
-        user.setUsername(request.username());
-        user.setEmail(request.email());
+        user.setUsername(cleanUsername);
+        user.setEmail(cleanEmail);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.ROLE_USER);
-        user.setCreatedAt(LocalDateTime.now());
-        user.setUpdatedAt(LocalDateTime.now());
+        user.setActive(true);
+        LocalDateTime now = LocalDateTime.now();
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        user.setLastLoginAt(now);
 
         userRepository.save(user);
 
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.username(), request.password())
+                new UsernamePasswordAuthenticationToken(cleanUsername, request.password())
         );
 
         String token = jwtTokenProvider.generateToken(authentication);
@@ -67,8 +73,9 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        String cleanIdentifier = request.username().trim();
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.username(), request.password())
+                new UsernamePasswordAuthenticationToken(cleanIdentifier, request.password())
         );
 
         String token = jwtTokenProvider.generateToken(authentication);
@@ -76,6 +83,7 @@ public class AuthService {
 
         User user = userRepository.findByUsername(usernameOrEmail)
                 .or(() -> userRepository.findByEmail(usernameOrEmail))
+                .or(() -> userRepository.findByEmail(usernameOrEmail.toLowerCase()))
                 .orElseThrow(() -> new RuntimeException("User not found after authentication"));
 
         user.setLastLoginAt(LocalDateTime.now());

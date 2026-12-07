@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/axiosConfig';
 import { toast } from 'react-toastify';
 import { FiUser, FiLock, FiMail } from 'react-icons/fi';
 import './RegisterPage.css';
@@ -15,18 +16,39 @@ const RegisterPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!username.trim() || !email.trim() || !password.trim()) {
+    const cleanUser = username.trim();
+    const cleanEmail = email.trim();
+    if (!cleanUser || !cleanEmail || !password.trim()) {
       toast.error('Please fill in all fields');
+      return;
+    }
+    if (cleanUser.length < 3) {
+      toast.error('Username must be at least 3 characters');
+      return;
+    }
+    if (password.length < 6) {
+      toast.error('Password must be at least 6 characters');
       return;
     }
 
     setLoading(true);
     try {
-      await register(username, email, password);
+      const registeredUser = await register(cleanUser, cleanEmail, password);
+      if (registeredUser?.username && registeredUser.username.toLowerCase() !== 'admin') {
+        localStorage.setItem('axlero_recent_user', registeredUser.username);
+      }
       toast.success('Registration successful! Welcome to Axlero.');
       navigate('/workspaces');
     } catch (error) {
-      const message = error.response?.data?.message || error.response?.data || 'Registration failed. Please try again.';
+      let message;
+      if (!error.response) {
+        message = `Cannot reach backend server (${api.defaults.baseURL}). Please ensure the backend service is running.`;
+      } else {
+        message =
+          error.response?.data?.message ||
+          (typeof error.response?.data === 'string' ? error.response.data : null) ||
+          'Registration failed. Please try again.';
+      }
       toast.error(message);
     } finally {
       setLoading(false);
@@ -53,10 +75,12 @@ const RegisterPage = () => {
             <FiUser className="input-icon" />
             <input
               type="text"
-              placeholder="Username"
+              placeholder="Username (min 3 characters)"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
+              minLength={3}
+              maxLength={50}
               required
             />
           </div>
@@ -77,10 +101,11 @@ const RegisterPage = () => {
             <FiLock className="input-icon" />
             <input
               type="password"
-              placeholder="Password"
+              placeholder="Password (min 6 characters)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
+              minLength={6}
               required
             />
           </div>

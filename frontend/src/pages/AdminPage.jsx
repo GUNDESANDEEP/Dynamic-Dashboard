@@ -43,8 +43,10 @@ const AdminPage = () => {
     }
   }, [user, navigate]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [statsData, usersData] = await Promise.all([
         adminService.getStats(),
@@ -53,14 +55,32 @@ const AdminPage = () => {
       setStats(statsData);
       setUsers(usersData);
     } catch (err) {
-      toast.error('Failed to load admin data: ' + (err.response?.data?.message || err.message));
+      if (!silent) {
+        toast.error('Failed to load admin data: ' + (err.response?.data?.message || err.message));
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
+
+    // Automatically refresh user list & stats every 5 seconds and on window focus
+    // so new registrations and logins appear automatically without manual refresh
+    const intervalId = setInterval(() => {
+      loadData(true);
+    }, 5000);
+
+    const handleFocus = () => loadData(true);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [loadData]);
 
   const handleToggleStatus = async (targetUser) => {
@@ -158,7 +178,7 @@ const AdminPage = () => {
           <h1>System User Directory & Metrics</h1>
           <p>Inspect platform accounts, reset forgotten passwords, manage status, or permanently remove user data.</p>
         </div>
-        <button className="btn-refresh" onClick={loadData} title="Refresh Admin Data">
+        <button className="btn-refresh" onClick={() => loadData(false)} title="Refresh Admin Data">
           <FiRefreshCw className={loading ? 'spinning' : ''} /> Refresh
         </button>
       </div>
